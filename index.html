@@ -96,7 +96,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;padding:0;margin-bot
   <div id="o-match"><p class="mut" style="margin:6px 0 14px">Διάλεξε τον κωδικό SoftOne. Η περιγραφή του απογράφοντα μένει ως σχόλιο.</p><div id="match"></div></div>
   <div id="o-map" hidden><p class="mut" style="margin:6px 0 14px">Πάτα μια περιγραφή και διάλεξε τον κωδικό SoftOne. Αν αντιστοιχεί σε πολλά είδη, βάλε όλους τους κωδικούς και ο απογράφων θα διαλέγει.</p><div id="maps"></div></div>
   <div id="o-all" hidden><input id="oq" type="search" placeholder="Αναζήτηση σε όλες τις εγγραφές" aria-label="Αναζήτηση εγγραφών" autocomplete="off" style="margin-bottom:12px"><div id="all"></div></div>
-  <div id="o-sum" hidden><button class="p" data-a="xls" style="width:100%;margin-bottom:12px">Κατέβασμα Excel, όλοι οι χώροι</button><div id="lx" class="card stack" style="margin-bottom:16px"></div><div class="row" id="df" style="margin-bottom:12px"></div><p class="mut" id="left" style="margin-bottom:12px"></p><div class="list" id="sum"></div></div>
+  <div id="o-sum" hidden><button class="p" data-a="xls" style="width:100%;margin-bottom:12px">Κατέβασμα Excel, όλοι οι χώροι</button><div id="lx" class="card stack" style="margin-bottom:16px"></div><h2 style="margin-bottom:6px">Διαφορές από το SoftOne</h2><div class="chips" id="dl"></div><div class="row" id="df" style="margin:6px 0 12px"></div><p class="mut" id="left" style="margin-bottom:12px"></p><div class="list" id="sum"></div></div>
   <div id="o-set" class="stack" hidden>
     <div class="card stack"><h2>Κωδικοί SoftOne</h2><p class="mut" id="iinfo"></p>
       <div><label for="file">Excel ειδών από το SoftOne</label><input id="file" type="file" accept=".xlsx,.xls,.csv" style="padding:10px"></div><button data-a="app">Φόρτωση από την εφαρμογή Taresso</button><div id="map" class="stack"></div></div>
@@ -149,7 +149,7 @@ function parseQty(s){ s=String(s).replace(/\s/g,'');
 const META={sid:'s2026',title:'Απογραφή 31/12/2026'};
 const S={tab:'count',o:'prog',done:{},acc:null,off:!LIVE||ls.get('off',false),pinSet:LIVE?ls.get('pinSet',false):true,key:(new URLSearchParams(location.search).get('k')||ls.get('key','')).trim(),me:ls.get('me',null),meta:{...META},items:[],srv:{},out:ls.get('out',{}),cat:'',open:null,qty:'',n:60,edit:null,on:false,ready:false,imp:null,mq:{},det:'',lists:{},desc:[]};
 const byCode=new Map();
-const setItems=a=>{S.raw=a;S.items=a.map(([c,d,u,k,b,q])=>({c,d,u:unit(u),k:k||'Χωρίς κατηγορία',b,bal:q??null,n:norm(c+' '+d+' '+(b||''))}));byCode.clear();S.items.forEach(i=>byCode.set(i.c,i))};
+const setItems=a=>{S.raw=a;S.items=a.map(([c,d,u,k,b,q,l])=>({c,d,u:unit(u),k:k||'Χωρίς κατηγορία',b,bal:q??null,l:l||[],n:norm(c+' '+d+' '+(b||''))}));byCode.clear();S.items.forEach(i=>byCode.set(i.c,i))};
 
 const UN=['τμχ','kg','κιβώτια','σακιά','πακέτα'];
 // Λίστες περιγραφών: είδη χωρίς κωδικό που περιμένουν μέτρηση
@@ -319,22 +319,26 @@ function drawOffice(){
     <input data-mq="${h(e.id)}" id="mq-${h(e.id)}" aria-label="Κωδικός SoftOne ή λέξη" placeholder="Κωδικός SoftOne ή λέξη" autocomplete="off" value="${h(S.mq[e.id]||'')}" style="margin-top:10px"><div class="sug">${sugs(e)}</div></div>`).join('')||'<p>Όλες οι εγγραφές έχουν κωδικό.</p>';
   if(S.o==='map')$('maps').innerHTML=S.desc.length?Object.entries(S.lists).map(([id,l])=>`<h2 style="margin:16px 0 8px">${h(l.name)}</h2><div class="list">${S.desc.filter(i=>i.c.startsWith(id+'|')).map(mapRow).join('')}</div>`).join(''):'<p>Δεν υπάρχει λίστα με περιγραφές.</p>';
   if(S.o==='all'){const w=norm($('oq').value).split(' ').filter(Boolean),l=all.filter(e=>{const n=norm([e.code,e.desc,e.note,e.by,e.loc].join(' '));return w.every(x=>n.includes(x))});$('all').innerHTML=l.slice(0,200).map(e=>card(e,1)).join('')+(l.length>200?`<p class="mut" style="margin-top:12px">Φαίνονται οι 200 πιο πρόσφατες από ${l.length}. Χρησιμοποίησε την αναζήτηση.</p>`:'')||'<p>Καμία εγγραφή.</p>'}
-  if(S.o==='sum'){const n=left().length;$('left').textContent=n?`${num(n)} είδη με υπόλοιπο στο SoftOne δεν έχουν μετρηθεί ακόμα. Θα τα βρεις στο Excel.`:'';if(S.items.length&&!balV()&&S.meta.itemsAt)$('left').textContent+=` Οι διαφορές βγαίνουν με υπόλοιπα από ${time(S.meta.itemsAt)}. Για νέα, πέρασε Excel στις Ρυθμίσεις.`}
-  if(S.o==='sum'){const E=entries(),L=[...new Set(E.map(e=>e.loc).filter(Boolean))].sort((a,b)=>LOCS.indexOf(a)-LOCS.indexOf(b)),T=totals(),nd=T.filter(t=>t.diff||t.mix).length;
+  if(S.o==='sum'){const l=S.dl,n=left(l).length,at=l?S.meta.balL?.[S.meta.sid]?.[LOCS.indexOf(l)]:S.meta.itemsAt;
+    $('left').textContent=l&&!at?`Δεν έχουν περαστεί υπόλοιπα SoftOne για τον χώρο «${l}». Πέρασέ τα από τις Ρυθμίσεις για να δεις διαφορές.`:(n?`${n===1?'1 είδος με υπόλοιπο στο SoftOne δεν έχει':num(n)+' είδη με υπόλοιπο στο SoftOne δεν έχουν'} μετρηθεί ακόμα. ${n===1?'Θα το':'Θα τα'} βρεις στο Excel. `:'')+(l?`Υπόλοιπα από ${time(at)}.`:!balV()&&at&&S.items.length?`Οι διαφορές βγαίνουν με υπόλοιπα από ${time(at)}. Για νέα, πέρασε Excel στις Ρυθμίσεις.`:'')}
+  if(S.o==='sum'){const E=entries(),L=[...new Set(E.map(e=>e.loc).filter(Boolean))].sort((a,b)=>LOCS.indexOf(a)-LOCS.indexOf(b)),T=totals(S.dl),nd=T.filter(t=>t.diff||t.mix).length;
     $('lx').hidden=!L.length;$('lx').innerHTML='<h2>Αρχείο ανά χώρο για το SoftOne</h2>'+L.map(l=>{const u=E.filter(e=>e.loc===l&&!e.code).length;return `<div><button data-lx="${h(l)}" style="width:100%">${h(l)}</button>${u?`<p class="mut" style="margin-top:4px;color:var(--red)">${u===1?'1 εγγραφή χωρίς κωδικό δεν μπαίνει':u+' εγγραφές χωρίς κωδικό δεν μπαίνουν'} στο SoftOne</p>`:''}</div>`}).join('');
+    $('dl').innerHTML=[['','Όλη η εταιρεία'],...LOCS.map(l=>[l,l])].map(([v,t])=>`<button data-dl="${h(v)}" aria-pressed="${v===(S.dl||'')}">${h(t)}</button>`).join('');
     $('df').innerHTML=T.length?`<button data-df="1" aria-pressed="${!!S.df}">Μόνο διαφορές (${nd})</button><button data-df="" aria-pressed="${!S.df}">Όλα (${T.length})</button>`:''}
   const big=t=>t.mix?1e9:Math.abs(t.diff||0)/(Math.abs(t.bal)||1);
-  if(S.o==='sum')$('sum').innerHTML=(S.df?totals().filter(t=>t.diff||t.mix).sort((a,b)=>big(b)-big(a)):totals()).map(t=>`<div class="it" style="display:flex;justify-content:space-between;gap:12px;padding:12px 0"><span><b>${h(t.desc)}</b><span class="mut">${h(t.code)}</span><span class="mut" style="display:block">${Object.entries(t.loc).map(([l,q])=>h(l+': '+num(q))).join(' · ')}</span>${t.mix?'<span class="mut" style="color:var(--red);display:block">Έχει μετρηθεί σε διαφορετικές μονάδες</span>':''}</span><span class="q">${num(t.qty)} ${h(t.unit)}${t.bal!==null?`<span class="mut" style="display:block;font-weight:400">SoftOne ${num(t.bal)}</span>`:''}${t.diff===null?'':`<span style="display:block;color:var(${t.diff?'--red':'--ok'})">${t.diff?'Διαφορά '+sgn(t.diff):'Συμφωνεί'}</span>`}</span></div>`).join('')||'<p style="padding:16px 0">Κανένα σύνολο ακόμα.</p>';
+  if(S.o==='sum')$('sum').innerHTML=(S.df?totals(S.dl).filter(t=>t.diff||t.mix).sort((a,b)=>big(b)-big(a)):totals(S.dl)).map(t=>`<div class="it" style="display:flex;justify-content:space-between;gap:12px;padding:12px 0"><span><b>${h(t.desc)}</b><span class="mut">${h(t.code)}</span><span class="mut" style="display:block">${Object.entries(t.loc).map(([l,q])=>h(l+': '+num(q))).join(' · ')}</span>${t.mix?'<span class="mut" style="color:var(--red);display:block">Έχει μετρηθεί σε διαφορετικές μονάδες</span>':''}</span><span class="q">${num(t.qty)} ${h(t.unit)}${t.bal!==null?`<span class="mut" style="display:block;font-weight:400">SoftOne ${num(t.bal)}</span>`:''}${t.diff===null?'':`<span style="display:block;color:var(${t.diff?'--red':'--ok'})">${t.diff?'Διαφορά '+sgn(t.diff):'Συμφωνεί'}</span>`}</span></div>`).join('')||'<p style="padding:16px 0">Κανένα σύνολο ακόμα.</p>';
   if(S.o==='set'){$('pinfo').textContent='Με το PIN ανοίγει το Γραφείο. Αν το αλλάξεις, όσοι έχουν μπει με το παλιό θα το ξαναγράψουν. Τα προσωπικά links δεν αλλάζουν.';$('links').innerHTML=Object.entries(LINKS).map(([u,n])=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${h(n)}</b><p class="mut" style="overflow-wrap:anywhere">${h(linkOf(u))}</p><div class="row"><button class="t" data-lc="${u}">Αντιγραφή</button>${navigator.share?`<button class="t" data-ls="${u}">Αποστολή</button>`:''}</div></div>`).join('');
     $('lists').innerHTML=Object.entries(S.lists).map(([k,l])=>`<div class="row" style="justify-content:space-between"><span><b>${h(l.name)}</b> <span class="mut">${S.desc.filter(i=>i.c.startsWith(k+'|')).length} περιγραφές${l.who?' · '+h(l.who):''}</span></span><span><button class="t" data-le="${h(k)}">Αλλαγή</button><button class="t d" data-ld="${h(k)}">Διαγραφή</button></span></div>`).join('')||'<p class="mut">Καμία λίστα.</p>';
-    $('iinfo').textContent=S.items.length?`${num(S.items.length)} κωδικοί${balV()||S.meta.itemsAt?', υπόλοιπα από '+time(balV()||S.meta.itemsAt):''}. ${locked()?'Η απογραφή είναι κλειδωμένη και τα υπόλοιπα έχουν παγώσει.':'Νέο αρχείο αλλάζει τα υπόλοιπα μόνο στην ενεργή απογραφή. Οι εγγραφές μένουν.'}`:'Δεν έχουν περαστεί κωδικοί.';
+    $('iinfo').textContent=S.items.length?`${num(S.items.length)} κωδικοί${balV()||S.meta.itemsAt?', τελευταία ενημέρωση '+time(balV()||S.meta.itemsAt):''}. ${locked()?'Η απογραφή είναι κλειδωμένη και τα υπόλοιπα έχουν παγώσει.':'Νέο αρχείο αλλάζει τα υπόλοιπα μόνο στην ενεργή απογραφή. Οι εγγραφές μένουν.'} Υπόλοιπα ανά χώρο: ${LOCS.filter(hasL).join(', ')||'κανένα ακόμα'}.`:'Δεν έχουν περαστεί κωδικοί.';
     const ss={[S.meta.sid]:S.meta.title,...S.meta.sessions};$('sess').innerHTML=Object.entries(ss).map(([k,t])=>`<div class="row" style="justify-content:space-between;min-height:48px"><span>${h(t)}</span>${k===S.meta.sid?`<b class="done">Ενεργή${locked()?', κλειδωμένη':''}</b>`:`<button data-act="${h(k)}">Κάνε ενεργή</button>`}</div>`).join('')}
 }
-const left=()=>{const c=new Set(entries().map(e=>e.code));return S.items.filter(i=>i.bal&&!c.has(i.c))};
+const lb=(i,l)=>!i?null:l?i.l[LOCS.indexOf(l)]??null:i.bal; // υπόλοιπο SoftOne, συνολικό ή ενός χώρου
+const hasL=l=>!!S.meta.balL?.[S.meta.sid]?.[LOCS.indexOf(l)];
+const left=l=>{const c=new Set(entries().filter(e=>!l||e.loc===l).map(e=>e.code));return S.items.filter(i=>lb(i,l)&&!c.has(i.c))};
 const sgn=n=>(n>0?'+':'')+num(n);
-function totals(){const m=new Map(),us={};for(const e of entries()){if(!e.code)continue;const k=e.code+'|'+e.unit;(us[e.code]??=new Set).add(e.unit).add(byCode.get(e.code)?.u||e.unit);
+function totals(only){const m=new Map(),us={};for(const e of entries()){if(!e.code||only&&e.loc!==only)continue;const k=e.code+'|'+e.unit;(us[e.code]??=new Set).add(e.unit).add(byCode.get(e.code)?.u||e.unit);
     const t=m.get(k)||{code:e.code,desc:byCode.get(e.code)?.d||e.desc,cat:byCode.get(e.code)?.k||e.cat||'',unit:e.unit,qty:0,by:new Set,notes:new Set,loc:{}};t.qty=+(t.qty+e.qty).toFixed(3);t.by.add(e.by);if(e.note)t.notes.add(e.note);const L=e.loc||'Χωρίς χώρο';t.loc[L]=+((t.loc[L]||0)+e.qty).toFixed(3);m.set(k,t)}
-  return[...m.values()].map(t=>{const i=byCode.get(t.code),mix=us[t.code].size>1,bal=i?.bal??null;return{...t,mix,bal,diff:mix||bal===null?null:+(t.qty-bal).toFixed(3)}}).sort((a,b)=>a.cat.localeCompare(b.cat,'el')||a.code.localeCompare(b.code,'el',{numeric:true}))}
+  return[...m.values()].map(t=>{const i=byCode.get(t.code),mix=us[t.code].size>1,bal=lb(i,only);return{...t,mix,bal,diff:mix||bal===null?null:+(t.qty-bal).toFixed(3)}}).sort((a,b)=>a.cat.localeCompare(b.cat,'el')||a.code.localeCompare(b.code,'el',{numeric:true}))}
 
 /* ---------- Excel ---------- */
 const xl=async()=>{if(!window.XLSX)await load('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');return XLSX};
@@ -353,18 +357,22 @@ async function exportLoc(l){
   if(!LIVE)return toast('Στη δοκιμή δεν κατεβαίνει αρχείο. Λειτουργεί στην κανονική σελίδα.');
   let X;try{X=await xl()}catch{return toast('Χρειάζεται σύνδεση για το Excel.')}
   const E=entries().filter(e=>e.loc===l),m=new Map(),wb=X.utils.book_new();
-  for(const e of E.filter(e=>e.code)){const k=e.code+'|'+e.unit,i=byCode.get(e.code),r=m.get(k)||{c:e.code,d:i?.d||e.desc,u:e.unit,q:0,bad:i&&i.u!==e.unit?`Το SoftOne έχει ${i.u}`:''};r.q=+(r.q+e.qty).toFixed(3);m.set(k,r)}
+  for(const e of E.filter(e=>e.code)){const k=e.code+'|'+e.unit,i=byCode.get(e.code),r=m.get(k)||{c:e.code,d:i?.d||e.desc,u:e.unit,q:0,s:i&&i.u===e.unit?lb(i,l):null,bad:i&&i.u!==e.unit?`Το SoftOne έχει ${i.u}`:''};r.q=+(r.q+e.qty).toFixed(3);m.set(k,r)}
   const add=(n,rows,w)=>{const s=X.utils.aoa_to_sheet(rows);s['!cols']=w.map(wch=>({wch}));X.utils.book_append_sheet(wb,s,n)};
-  add('Απογραφή',[['Κωδικός SoftOne','Περιγραφή SoftOne','Μονάδα','Ποσότητα','Έλεγχος'],...[...m.values()].sort((a,b)=>a.c.localeCompare(b.c,'el',{numeric:true})).map(r=>[r.c,r.d,r.u,r.q,r.bad])],[18,48,10,12,26]);
+  add('Απογραφή',[['Κωδικός SoftOne','Περιγραφή SoftOne','Μονάδα','Ποσότητα','Υπόλοιπο SoftOne','Διαφορά','Έλεγχος'],...[...m.values()].sort((a,b)=>a.c.localeCompare(b.c,'el',{numeric:true})).map(r=>[r.c,r.d,r.u,r.q,r.s,r.s===null?null:+(r.q-r.s).toFixed(3),r.bad])],[18,48,10,12,16,12,26]);
+  const N=left(l);if(N.length)add('Δεν μετρήθηκαν',[['Κωδικός SoftOne','Περιγραφή SoftOne','Μονάδα','Υπόλοιπο SoftOne'],...N.sort((a,b)=>a.c.localeCompare(b.c,'el',{numeric:true})).map(i=>[i.c,i.d,i.u,lb(i,l)])],[18,48,10,16]);
   const U=E.filter(e=>!e.code);if(U.length)add('Χωρίς κωδικό',[['Απογράφων','Περιγραφή','Μονάδα','Ποσότητα'],...U.map(e=>[e.by,e.note,e.unit,e.qty])],[24,50,10,12]);
   X.writeFile(wb,(S.meta.title+' '+l).replace(/[^\p{L}\p{N} ._-]+/gu,'-')+'.xlsx')}
+// Στήλες υπολοίπου ανά χώρο, αν υπάρχουν στο ίδιο Excel. Το συνολικό υπόλοιπο είναι η πρώτη άλλη στήλη «Υπολ.»
+const locCols=N=>{const f=[['ΕΡΓΟΣΤΑΣ'],['ΚΟΡΙΝΘ','ΑΠΟΘΗΚΗ'],['ΑΘΗΝΑ'],['ΚΟΛΩΝΑΚ']].map(w=>N.findIndex(x=>w.every(y=>x.includes(norm(y))))),o={};f.forEach((c,i)=>o['l'+i]=c);
+  o.bal=N.findIndex((x,i)=>x.startsWith(norm('Υπολ.'))&&!f.includes(i));if(o.bal<0)o.bal=N.findIndex((x,i)=>x.includes(norm('Υπόλοιπο'))&&!f.includes(i));return o};
 async function readFile(f){
   $('map').innerHTML='<p>Διάβασμα…</p>';
   try{const X=await xl(),wb=X.read(await f.arrayBuffer(),{type:'array'});
     const rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''}),num=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
     const hi=rows.slice(0,25).findIndex(r=>r.filter(c=>c!=='').length>1&&r.some(c=>has(norm(c),'ΚΩΔ')));if(hi<0)throw Error('Δεν βρέθηκε γραμμή τίτλων με στήλη «Κωδικός».');
     const H=rows[hi].map(String),N=H.map(norm),find=(...rs)=>{for(const r of rs){const k=norm(r.replace(/[=^]/g,'')),i=N.findIndex(x=>r[0]==='='?x===k:r[0]==='^'?x.startsWith(k):x.includes(k));if(i>=0)return i}return-1};
-    S.imp={H,rows:rows.slice(hi+1),num:num.slice(hi+1),m:{code:find('=Κωδικός','^Κωδ'),desc:find('=Περιγραφή','Περιγραφή','Όνομα'),unit:find('=Μ.Μ','=ΜΜ','^Μ.Μ','Μονάδα'),cat:find('Εμπορική κατ','Κατηγορία','Ομάδα'),bar:find('Barcode'),bal:find('^Υπολ.','Υπόλοιπο')},cm:{...NAMED,...JSON.parse(S.meta.catMap||'{}')}};drawMap()
+    S.imp={H,rows:rows.slice(hi+1),num:num.slice(hi+1),m:{code:find('=Κωδικός','^Κωδ'),desc:find('=Περιγραφή','Περιγραφή','Όνομα'),unit:find('=Μ.Μ','=ΜΜ','^Μ.Μ','Μονάδα'),cat:find('Εμπορική κατ','Κατηγορία','Ομάδα'),bar:find('Barcode'),bal:-1,...locCols(N)},loc:-1,cm:{...NAMED,...JSON.parse(S.meta.catMap||'{}')}};drawMap()
   }catch(e){S.imp=null;$('map').innerHTML=`<p style="color:var(--red)">${h(/βρέθηκε/.test(e.message)?e.message:'Το αρχείο δεν διαβάστηκε. Αποθήκευσέ το ως .xlsx και δοκίμασε ξανά.')}</p>`}}
 // Κωδικοί που υπάρχουν ήδη στην εφαρμογή. Ο ίδιος κωδικός υπάρχει και ως «8» και ως «00008»: κρατάμε τον πενταψήφιο.
 async function fromApp(){
@@ -372,26 +380,34 @@ async function fromApp(){
   $('map').innerHTML='<p>Διάβασμα…</p>';let v;try{v=(await DB.root.child('taresso_products').once('value')).val()||{}}catch(e){$('map').innerHTML='';return fail(e)}
   const m={};for(const [k,p] of Object.entries(v)){if(!p?.name)continue;const c=/^\d{1,5}$/.test(k)?k.padStart(5,'0'):k,full=!!p.unit;if(m[c]&&!full)continue;
     const cat=full?p.category||'':'',sub=(full?p.logCategory:p.category)||'';m[c]=[c,p.name,p.unit||'',/^2α/i.test(cat)||!cat?sub||cat:cat,cat,sub]}
-  S.imp={H:['Κωδικός','Περιγραφή','Μονάδα','Κατηγορία απογραφής','Κατηγορία SoftOne','Υποκατηγορία'],rows:Object.keys(m).sort().map(k=>m[k]),m:{code:0,desc:1,unit:2,cat:3,bar:-1,bal:-1},cm:JSON.parse(S.meta.catMap||'{}')};drawMap()}
+  S.imp={loc:-1,H:['Κωδικός','Περιγραφή','Μονάδα','Κατηγορία απογραφής','Κατηγορία SoftOne','Υποκατηγορία'],rows:Object.keys(m).sort().map(k=>m[k]),m:{code:0,desc:1,unit:2,cat:3,bar:-1,bal:-1},cm:JSON.parse(S.meta.catMap||'{}')};drawMap()}
 const NAMED={'ΠΡΑΣΙΝΟΣ ΚΑΦΕΣ':'Πράσινος καφές','ΨΗΜΕΝΟΣ ΚΑΦΕΣ':'Ψημένος καφές','2α ΠΡΟΙΟΝΤΑ':'2α Προϊόντα','ΣΥΣΚΕΥΑΣΙΑ':'Συσκευασία','ΜΗΧΑΝΗΜΑΤΑ':'Μηχανήματα','ΜΗΧΑΝΗΜΑΤΑ ΕΜΠΟΡΕΥΜΑΤΑ':'Μηχανήματα εμπορεύματα','Μηχανές Προς Εγγυοδοσία':'Μηχανές προς εγγυοδοσία','ΑΝΤΑΛΛΑΚΤΙΚΑ ΜΗΧΑΝΗΜΑΤΩΝ':'Ανταλλακτικά','ΦΙΛΤΡΑ-ΚΕΦΑΛΕΣ-ΚΑΘΑΡΙΣΤΙΚΑ ΜΗΧΑΝΗΜΑΤΩΝ':'Φίλτρα και καθαριστικά','ΑΞΕΣΟΥΑΡ':'Αξεσουάρ','ΔΙΑΦΗΜ. ΥΛΙΚΟ ΑΠΟ ΜΕΤ. ΠΑΓΙΟΥ':'Διαφημιστικό υλικό','ΕΜΠΟΡΕΥΜΑ':'Εμπόρευμα','ΠΑΓΙΟ':'Πάγια','ΔΙΑΦΟΡΑ':'Διάφορα','ΠΑΛΕΤΕΣ':'Παλέτες','ΑΖΩΤΟ-ΠΡΟΠΑΝΙΟ':'Άζωτο και προπάνιο','ΥΠΗΡΕΣΙΕΣ':'Υπηρεσίες','ΕΚΠΤΩΣΕΙΣ':'Εκπτώσεις'};
 NAMED['ΔΙΑΦHΜIΣΤΙΚΟ ΥΛΙΚΟ']='Διαφημιστικό υλικό'; // στο SoftOne έχει λατινικά H και I
-function built(){const {rows,m,cm,num}=S.imp,seen=new Set,o=[],c={};rows.forEach((r,ri)=>{const g=k=>m[k]<0?'':String(r[m[k]]??'').trim(),code=g('code'),d=g('desc');if(!code||!d||seen.has(code))return;seen.add(code);const k=g('cat')||'Χωρίς κατηγορία';c[k]=(c[k]||0)+1;if(cm[k]==='-')return;const q=num&&m.bal>=0?num[ri]?.[m.bal]:'';o.push([code,d,unit(g('unit')),cm[k]||k,g('bar'),typeof q==='number'?+q.toFixed(3):null])});return{o,c}}
+function built(){const {rows,m,cm,num}=S.imp,seen=new Set,o=[],c={};rows.forEach((r,ri)=>{const g=k=>m[k]<0?'':String(r[m[k]]??'').trim(),code=g('code'),d=g('desc');if(!code||!d||seen.has(code))return;seen.add(code);const k=g('cat')||'Χωρίς κατηγορία';c[k]=(c[k]||0)+1;if(cm[k]==='-')return;const nq=c=>num&&c>=0?(typeof num[ri]?.[c]==='number'?+num[ri][c].toFixed(3):null):null,l=LOCS.map((_,i)=>m['l'+i]>=0?nq(m['l'+i])??0:null),any=l.some(x=>x!==null),q=m.bal<0&&any?+l.reduce((a,x)=>a+(x||0),0).toFixed(3):nq(m.bal);o.push([code,d,unit(g('unit')),cm[k]||k,g('bar'),q,...(any?[l]:[])])});return{o,c}}
 function drawMap(){const {H,m,cm}=S.imp,{o,c}=built(),ks=Object.keys(c).sort((a,b)=>c[b]-c[a]);
-  $('map').innerHTML=`<div class="g" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${[['code','Κωδικός'],['desc','Περιγραφή'],['unit','Μονάδα'],['cat','Κατηγορία'],['bal','Υπόλοιπο SoftOne'],['bar','Barcode']].map(([k,t])=>`<div><label for="m-${k}">${t}</label><select id="m-${k}" data-m="${k}"><option value="-1">Καμία${H.map((x,i)=>`<option value="${i}"${m[k]===i?' selected':''}>${h(x||'Στήλη '+(i+1))}`).join('')}</select></div>`).join('')}</div>
+  const L=S.imp.loc,rows=[['code','Κωδικός'],['desc','Περιγραφή'],['unit','Μονάδα'],['cat','Κατηγορία'],['bal',L<0?'Υπόλοιπο SoftOne':'Υπόλοιπο χώρου'],['bar','Barcode'],...(L<0&&S.imp.num?LOCS.map((l,i)=>['l'+i,'Υπόλοιπο '+l]):[])];
+  $('map').innerHTML=`${S.imp.num?`<div><label for="iloc">Τα υπόλοιπα του αρχείου αφορούν</label><select id="iloc"><option value="-1">Όλη την εταιρεία${LOCS.map((l,i)=>`<option value="${i}"${i===L?' selected':''}>${h(l)}`).join('')}</select></div>`:''}<div class="g" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${rows.map(([k,t])=>`<div><label for="m-${k}">${t}</label><select id="m-${k}" data-m="${k}"><option value="-1">Καμία${H.map((x,i)=>`<option value="${i}"${(m[k]??-1)===i?' selected':''}>${h(x||'Στήλη '+(i+1))}`).join('')}</select></div>`).join('')}</div>
    <p>${num(o.length)} κωδικοί. Παράδειγμα: ${o[0]?h(o[0].slice(0,3).join(' · ')):'κανένας'}</p>
-   ${ks.length>60?`<p style="color:var(--red)">Βγαίνουν ${ks.length} κατηγορίες. Διάλεξε πιο γενική στήλη, αν υπάρχει.</p>`:`<p class="mut">Ονόματα κουμπιών φίλτρου. Άλλαξέ τα αν θέλεις. Ίδιο όνομα σε δύο κατηγορίες τις ενώνει. Με παύλα (-) η κατηγορία μένει εκτός απογραφής.</p>${ks.map((k,i)=>`<div><label for="c-${i}" class="mut">${h(k)} (${c[k]})</label><input id="c-${i}" data-cm="${h(k)}" value="${h(cm[k]||k)}"></div>`).join('')}`}
-   <button class="p" data-a="imp" ${o.length?'':'disabled'} style="width:100%">Πέρασμα ${num(o.length)} κωδικών</button>`}
+   ${L>=0?`<p class="mut">Αλλάζουν μόνο τα υπόλοιπα για ${h(LOCS[L])}. Όσα είδη λείπουν από το αρχείο παίρνουν υπόλοιπο 0 σε αυτόν τον χώρο.</p>`:ks.length>60?`<p style="color:var(--red)">Βγαίνουν ${ks.length} κατηγορίες. Διάλεξε πιο γενική στήλη, αν υπάρχει.</p>`:`<p class="mut">Ονόματα κουμπιών φίλτρου. Άλλαξέ τα αν θέλεις. Ίδιο όνομα σε δύο κατηγορίες τις ενώνει. Με παύλα (-) η κατηγορία μένει εκτός απογραφής.</p>${ks.map((k,i)=>`<div><label for="c-${i}" class="mut">${h(k)} (${c[k]})</label><input id="c-${i}" data-cm="${h(k)}" value="${h(cm[k]||k)}"></div>`).join('')}`}
+   <button class="p" data-a="imp" ${o.length?'':'disabled'} style="width:100%">${L<0?`Πέρασμα ${num(o.length)} κωδικών`:`Πέρασμα υπολοίπων: ${h(LOCS[L])}`}</button>`}
 // Τα ίδια είδη και στην κεντρική εφαρμογή. Στη φόρμα παραγγελιών φαίνονται μόνο όσα πωλούνται (καφές και 2α προϊόντα).
 async function toApp(){const {rows,m,num:nm}=S.imp,ref=DB.root.child('taresso_products'),old=(await ref.once('value')).val()||{},up=[],seen=new Set,now=Date.now();
   rows.forEach((r,ri)=>{const g=k=>m[k]<0?'':String(r[m[k]]??'').trim(),code=g('code'),name=g('desc');if(!code||!name||seen.has(code))return;seen.add(code);
     const k=code.replace(/[.#$\/\[\]]/g,'_'),cat=g('cat')||'Χωρίς κατηγορία',q=nm[ri]?.[m.bal],e={...old[k],code,name,unit:g('unit'),category:cat,updatedAt:now};if(typeof q==='number')e.stock=q;
     if(/^(ΨΗΜΕΝΟΣ ΚΑΦΕΣ|2α ΠΡΟΙΟΝΤΑ)$/.test(cat))delete e.noOrder;else e.noOrder=true;up.push([k,e])});
   for(let i=0;i<up.length;i+=500){$('map').innerHTML=`<p>Ενημέρωση εφαρμογής: ${num(i)} από ${num(up.length)}…</p>`;await ref.update(Object.fromEntries(up.slice(i,i+500)))}return up.length}
-async function doImport(){if(locked())return toast('Η απογραφή είναι κλειδωμένη. Άνοιξε νέα απογραφή ή ξεκλείδωσέ την πρώτα.');const {o}=built(),meta={itemsV:Date.now(),itemsAt:Date.now(),catMap:JSON.stringify(S.imp.cm)};
+async function doImport(){if(locked())return toast('Η απογραφή είναι κλειδωμένη. Άνοιξε νέα απογραφή ή ξεκλείδωσέ την πρώτα.');if(S.imp.loc>=0)return importLoc(S.imp.loc);const {o}=built(),lt=LOCS.map((_,i)=>S.imp.num&&S.imp.m['l'+i]>=0?Date.now():null),meta={itemsV:Date.now(),itemsAt:Date.now(),catMap:JSON.stringify(S.imp.cm)};
   if(LIVE){if(!DB||!S.on)return toast('Χρειάζεται σύνδεση για το πέρασμα κωδικών.');
-    try{await DB.update({items:JSON.stringify(o),'meta/itemsV':meta.itemsV,'meta/itemsAt':meta.itemsAt,['bal/'+S.meta.sid]:JSON.stringify(o),['meta/balV/'+S.meta.sid]:meta.itemsAt,'meta/catMap':meta.catMap});if(S.imp.num)await toApp()}catch(e){return fail(e)}ls.set('items',{v:S.meta.sid+':'+meta.itemsAt,a:o})}
-  meta.balV={...S.meta.balV,[S.meta.sid]:meta.itemsAt};
+    try{await DB.update({items:JSON.stringify(o),'meta/itemsV':meta.itemsV,'meta/itemsAt':meta.itemsAt,['bal/'+S.meta.sid]:JSON.stringify(o),['meta/balV/'+S.meta.sid]:meta.itemsAt,['meta/balL/'+S.meta.sid]:lt.some(Boolean)?Object.fromEntries(lt.map((t,i)=>[i,t]).filter(x=>x[1])):null,'meta/catMap':meta.catMap});if(S.imp.num)await toApp()}catch(e){return fail(e)}ls.set('items',{v:S.meta.sid+':'+meta.itemsAt,a:o})}
+  meta.balV={...S.meta.balV,[S.meta.sid]:meta.itemsAt};meta.balL={...S.meta.balL,[S.meta.sid]:Object.fromEntries(lt.map((t,i)=>[i,t]).filter(x=>x[1]))};
   Object.assign(S.meta,meta);setItems(o);S.imp=null;$('map').innerHTML='';$('file').value='';toast(`Πέρασαν ${num(o.length)} κωδικοί.`);draw()}
+// Υπόλοιπα ενός χώρου: ο γενικός κατάλογος και η κεντρική εφαρμογή δεν αλλάζουν
+async function importLoc(n){const {o}=built(),sid=S.meta.sid,v=Date.now(),was=S.meta.balL?.[sid]||{};if(!o.some(r=>r[5]!==null))return toast('Διάλεξε τη στήλη με το υπόλοιπο.');
+  const q=new Map(o.map(r=>[r[0],r])),L={...was,[n]:v},all=LOCS.every((_,i)=>L[i]),known=new Set((S.raw||[]).map(r=>r[0]));
+  const fix=(r,x)=>{const l=LOCS.map((_,i)=>was[i]?r[6]?.[i]??0:null);l[n]=x??0;return[...r.slice(0,5),all?+l.reduce((a,b)=>a+(b||0),0).toFixed(3):r[5]??null,l]};
+  const raw=[...(S.raw||[]).map(r=>fix(r,q.get(r[0])?.[5])),...o.filter(r=>!known.has(r[0])).map(r=>fix([...r.slice(0,5),null],r[5]))];
+  if(LIVE){if(!DB||!S.on)return toast('Χρειάζεται σύνδεση.');try{await DB.update({['bal/'+sid]:JSON.stringify(raw),['meta/balV/'+sid]:v,['meta/balL/'+sid]:L})}catch(e){return fail(e)}ls.set('items',{v:sid+':'+v,a:raw})}
+  S.meta={...S.meta,balV:{...S.meta.balV,[sid]:v},balL:{...S.meta.balL,[sid]:L}};setItems(raw);S.imp=null;$('map').innerHTML='';$('file').value='';toast('Πέρασαν τα υπόλοιπα: '+LOCS[n]);draw()}
 async function putList(id,v){if(LIVE){if(!DB||!S.on)return toast('Χρειάζεται σύνδεση.'),false;try{await DB.update({['lists/'+id]:v})}catch(e){fail(e);return false}}
   const o={...S.lists};if(v)o[id]=v;else delete o[id];setLists(o);draw();return true}
 async function activate(sid,title){
@@ -417,6 +433,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
   if(d.a==='done'){mark({by:S.me.name,loc:S.me.loc,ts:Date.now()});return toast('Δηλώθηκε ότι τελείωσες.')}
   if(d.a==='undone')return mark(0);
   if(d.lx)return exportLoc(d.lx);
+  if(d.dl!=null){S.dl=d.dl;const x=$('dl').scrollLeft;drawOffice();$('dl').scrollLeft=x;return}
   if(d.df!=null){S.df=!!d.df;return drawOffice()}
   if(d.a==='ask'||d.a==='ask0'){S.ask=d.a==='ask';return drawProg()}
   if(d.a==='lock'||d.a==='unlock')return setLock(d.a==='lock');
@@ -453,7 +470,7 @@ document.addEventListener('input',ev=>{const t=ev.target;
   else if(t.dataset.mq){S.mq[t.dataset.mq]=t.value||undefined;const e=entries().find(x=>x.id===t.dataset.mq);if(e)t.nextElementSibling.innerHTML=sugs(e)}
   else if(t.dataset.lq){S.lq=t.value||undefined;const i=S.desc.find(x=>x.c===t.dataset.lq);if(i)t.nextElementSibling.innerHTML=mapSug(i)}
   else if(t.dataset.cm)S.imp.cm[t.dataset.cm]=t.value.trim()});
-document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='name')pick(t.value,'');else if(t.id==='file'&&t.files[0])readFile(t.files[0]);else if(t.dataset.m){S.imp.m[t.dataset.m]=+t.value;t.blur();drawMap()}});
+document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='name')pick(t.value,'');else if(t.id==='file'&&t.files[0])readFile(t.files[0]);else if(t.id==='iloc'){S.imp.loc=+t.value;t.blur();drawMap()}else if(t.dataset.m){S.imp.m[t.dataset.m]=+t.value;t.blur();drawMap()}});
 start();
 }
 </script>
