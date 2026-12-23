@@ -1,0 +1,56 @@
+{
+  "rules": {
+    "taresso_apografi": {
+      ".read": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val() || (root.child('taresso_apografi_sec').child('key').exists() && root.child('taresso_apografi_sec').child('try').child(auth.uid).child('k').val() === root.child('taresso_apografi_sec').child('key').val()))",
+      "entries": {
+        "$sid": {
+          ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val() || (root.child('taresso_apografi_sec').child('key').exists() && root.child('taresso_apografi_sec').child('try').child(auth.uid).child('k').val() === root.child('taresso_apografi_sec').child('key').val())) && !root.child('taresso_apografi/meta/locks').child($sid).exists()"
+        }
+      },
+      "done": {
+        "$sid": {
+          ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val() || (root.child('taresso_apografi_sec').child('key').exists() && root.child('taresso_apografi_sec').child('try').child(auth.uid).child('k').val() === root.child('taresso_apografi_sec').child('key').val())) && !root.child('taresso_apografi/meta/locks').child($sid).exists()"
+        }
+      },
+      "bal": {
+        "$sid": {
+          ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val()) && !root.child('taresso_apografi/meta/locks').child($sid).exists()"
+        }
+      },
+      "meta": {
+        ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())"
+      },
+      "items": {
+        ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())"
+      },
+      "lists": {
+        ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())"
+      }
+    },
+    "taresso_apografi_sec": {
+      "set": {
+        ".read": true,
+        ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())"
+      },
+      "pin": {
+        ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())",
+        ".validate": "newData.isString() && newData.val().length >= 6 && newData.parent().child('key').exists()"
+      },
+      "key": {
+        ".read": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())",
+        ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())",
+        ".validate": "newData.isString() && newData.val().length >= 16"
+      },
+      "try": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && (!data.exists() || data.child('t').val() < now - 3000)",
+          ".validate": "newData.child('t').val() === now"
+        }
+      }
+    },
+    "$other": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}
