@@ -1,44 +1,44 @@
 {
   "rules": {
     "taresso_apografi": {
-      ".read": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val() || (root.child('taresso_apografi_sec').child('key').exists() && root.child('taresso_apografi_sec').child('try').child(auth.uid).child('k').val() === root.child('taresso_apografi_sec').child('key').val()))",
+      ".read": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val() || (root.child('taresso_apografi_sec/key').exists() && root.child('taresso_apografi_sec/try/'+auth.uid+'/k').val() === root.child('taresso_apografi_sec/key').val()))",
       "entries": {
         "$sid": {
-          ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val() || (root.child('taresso_apografi_sec').child('key').exists() && root.child('taresso_apografi_sec').child('try').child(auth.uid).child('k').val() === root.child('taresso_apografi_sec').child('key').val())) && !root.child('taresso_apografi/meta/locks').child($sid).exists()"
+          ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val() || (root.child('taresso_apografi_sec/key').exists() && root.child('taresso_apografi_sec/try/'+auth.uid+'/k').val() === root.child('taresso_apografi_sec/key').val())) && !root.child('taresso_apografi/meta/locks/'+$sid).exists()"
         }
       },
       "done": {
         "$sid": {
-          ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val() || (root.child('taresso_apografi_sec').child('key').exists() && root.child('taresso_apografi_sec').child('try').child(auth.uid).child('k').val() === root.child('taresso_apografi_sec').child('key').val())) && !root.child('taresso_apografi/meta/locks').child($sid).exists()"
+          ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val() || (root.child('taresso_apografi_sec/key').exists() && root.child('taresso_apografi_sec/try/'+auth.uid+'/k').val() === root.child('taresso_apografi_sec/key').val())) && !root.child('taresso_apografi/meta/locks/'+$sid).exists()"
         }
       },
       "bal": {
         "$sid": {
-          ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val()) && !root.child('taresso_apografi/meta/locks').child($sid).exists()"
+          ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val()) && !root.child('taresso_apografi/meta/locks/'+$sid).exists()"
         }
       },
       "meta": {
-        ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())"
+        ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val())"
       },
       "items": {
-        ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())"
+        ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val())"
       },
       "lists": {
-        ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())"
+        ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val())"
       }
     },
     "taresso_apografi_sec": {
       "set": {
         ".read": true,
-        ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())"
+        ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val())"
       },
       "pin": {
-        ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())",
+        ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val())",
         ".validate": "newData.isString() && newData.val().length >= 6 && newData.parent().child('key').exists()"
       },
       "key": {
-        ".read": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())",
-        ".write": "auth != null && (!root.child('taresso_apografi_sec').child('pin').exists() || root.child('taresso_apografi_sec').child('try').child(auth.uid).child('p').val() === root.child('taresso_apografi_sec').child('pin').val())",
+        ".read": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val())",
+        ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val())",
         ".validate": "newData.isString() && newData.val().length >= 16"
       },
       "try": {
