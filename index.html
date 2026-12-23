@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<title>Απογραφή Taresso</title>
+<meta name="claude:search" content="Stocktake tool in Greek. People pick their name and location, filter item codes by category, and record quantities. Items without a code are recorded by description and matched to an ERP code later in the office tab. Exports totals to Excel. Coffee-brown header with gold accents. Also: inventory count, warehouse count app.">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0c09);--s:light-dark(#f4f1ea,#1c1a14);--ink:light-dark(#1b1710,#f0e8d8);--mut:light-dark(#655b48,#b3a485);--line:light-dark(#d9d2c3,#3a3626);--gold:#c9a84c;--acc:light-dark(#7a5c0e,#e8cb7a);--red:light-dark(#a32c2c,#f09090);--ok:light-dark(#20693f,#7fd0a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Arial,Helvetica,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}h1{font-size:22px;line-height:1.15}h2{font-size:20px;line-height:1.2}
+button,input,select,textarea{font:inherit;color:inherit;min-height:46px;border-radius:10px}
+textarea{padding-block:10px!important}input,select,textarea{width:100%;padding:0 14px;border:1px solid var(--line);background:var(--bg)}
+button{border:1px solid var(--line);background:var(--s);padding:8px 16px;cursor:pointer}
+button.p{background:var(--gold);border-color:var(--gold);color:#17130a;font-weight:700}
+button.t{background:none;border:0;padding:8px 6px;color:var(--acc);text-decoration:underline}
+button.d{color:var(--red)}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label{display:block;font-weight:700;margin-bottom:6px}
+.mut{color:var(--mut);font-size:14px}.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+.stack>*+*{margin-top:16px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#171511;color:#f0e8d8;padding:16px 0 0}
+header .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+header .mut{color:#b3a485}#who{background:#27241b;border-color:#443e2c;color:#e8cb7a;flex:none;max-width:48%;font-size:14px}
+nav{display:flex;margin-top:12px}nav button{flex:1;background:none;border:0;border-bottom:4px solid transparent;border-radius:0;color:#b3a485;padding:8px 4px;font-size:15px}
+nav button[aria-current=true]{color:#fff;border-color:var(--gold);font-weight:700}
+#bar{padding:10px 0;font-size:15px;background:var(--gold);color:#17130a}#bar.err{background:#a32c2c;color:#fff}
+main.wrap{padding-top:20px;padding-bottom:130px}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:700;padding:0;margin-bottom:6px}#locs>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#locs label{display:flex;align-items:center;gap:10px;margin:0;min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-weight:400;cursor:pointer}#locs label:has(:checked){border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);background:var(--s);font-weight:700}#locs input{width:20px;min-height:20px;flex:none;accent-color:#c9a84c}#lhint{margin-top:8px}
+</style>
+<header><div class="wrap">
+  <div class="top"><div><h1 id="title">Απογραφή Taresso</h1><p class="mut" id="sync">Σύνδεση…</p></div><button id="who" data-a="who" hidden></button></div>
+  <nav id="nav" hidden>
+    <button data-tab="count">Καταμέτρηση</button><button data-tab="mine">Οι δικές μου</button><button data-tab="office">Γραφείο<span id="nb"></span></button>
+  </nav>
+</div></header>
+<div id="bar" role="status" hidden><div class="wrap" id="bart"></div></div>
+<main class="wrap">
+
+<section id="v-start" class="stack" hidden>
+  <h2 id="hello">Ποιος απογράφει;</h2>
+  <form id="fstart" class="stack">
+    <div id="nwrap"><label for="name">Όνομα</label><select id="name" required></select></div>
+    <div id="oname" hidden><label for="name2">Ονοματεπώνυμο</label><input id="name2" autocomplete="name"></div>
+    <fieldset id="locs"><legend>Χώρος που απογράφεις</legend><div></div><p class="mut" id="lhint"></p></fieldset>
+    <button class="p" style="width:100%">Ξεκίνα την απογραφή</button>
+    <button type="button" class="t" id="notme" data-a="notme" hidden>Δεν είσαι εσύ; Διάλεξε όνομα</button>
+  </form>
+</section>
+
+<style>
+.chips{display:flex;gap:8px;overflow-x:auto;margin-inline:-16px;padding:4px 16px 8px}
+.chips button{flex:none;border-radius:23px}.chips button[aria-pressed=true]{background:#171511;color:#e8cb7a;border-color:var(--gold);font-weight:700}
+.list{border-top:1px solid var(--line)}.it{border-bottom:1px solid var(--line)}
+.it>button{width:100%;background:none;border:0;border-radius:0;text-align:left;padding:12px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.it b{display:block;font-weight:700;overflow-wrap:anywhere}.q{flex:none;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.done{color:var(--ok)}.df{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.df .w{grid-column:1/-1}.df .q1{font-size:22px;font-weight:700}.df button,.df input,.df select{min-height:54px}.open{background:var(--s);margin-inline:-16px;padding:0 16px 14px}
+.qf{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}.qf input{font-size:22px;font-weight:700;min-height:54px}.qf button{min-height:54px}
+#fab{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));z-index:2}#fab button{width:100%}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px}.card+.card{margin-top:12px}
+.note{color:var(--mut);font-size:15px;overflow-wrap:anywhere}.sug button{width:100%;text-align:left;margin-top:6px;background:var(--bg);overflow-wrap:anywhere}
+.card .g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
+</style>
+<section id="v-count" hidden>
+  <input id="q" type="search" placeholder="Κωδικός ή περιγραφή" aria-label="Αναζήτηση κωδικού ή περιγραφής" autocomplete="off">
+  <div class="chips" id="cats" style="margin-top:10px"></div>
+  <form id="free" class="card stack" style="margin:8px 0 16px" hidden>
+    <h2>Είδος χωρίς κωδικό</h2>
+    <div><label for="fdesc">Περιγραφή</label><input id="fdesc" autocomplete="off" required></div>
+    <div class="g"><div><label for="fqty">Ποσότητα</label><input id="fqty" inputmode="decimal" autocomplete="off" required></div>
+    <div><label for="funit">Μονάδα</label><select id="funit"><option>τμχ<option>kg<option>κιβώτια<option>σακιά<option>πακέτα</select></div></div>
+    <div class="row"><button class="p">Καταχώριση</button><button type="button" data-a="free0">Άκυρο</button></div>
+  </form>
+  <div class="list" id="items"></div>
+</section>
+<div id="fab" hidden><div class="wrap"><button data-a="free1">Δεν έχει κωδικό; Γράψε περιγραφή</button></div></div>
+
+<section id="v-mine" hidden><p class="mut" id="minesum" style="margin-bottom:12px"></p><div id="mine"></div></section>
+
+<section id="v-office" hidden>
+  <div class="chips" id="otabs"></div>
+  <div id="o-match"><p class="mut" style="margin:6px 0 14px">Διάλεξε τον κωδικό SoftOne. Η περιγραφή του απογράφοντα μένει ως σχόλιο.</p><div id="match"></div></div>
+  <div id="o-map" hidden><p class="mut" style="margin:6px 0 14px">Πάτα μια περιγραφή και διάλεξε τον κωδικό SoftOne. Αν αντιστοιχεί σε πολλά είδη, βάλε όλους τους κωδικούς και ο απογράφων θα διαλέγει.</p><div id="maps"></div></div>
+  <div id="o-all" hidden><input id="oq" type="search" placeholder="Αναζήτηση σε όλες τις εγγραφές" aria-label="Αναζήτηση εγγραφών" autocomplete="off" style="margin-bottom:12px"><div id="all"></div></div>
+  <div id="o-sum" hidden><button class="p" data-a="xls" style="width:100%;margin-bottom:12px">Κατέβασμα Excel</button><p class="mut" id="left" style="margin-bottom:12px"></p><div class="list" id="sum"></div></div>
+  <div id="o-set" class="stack" hidden>
+    <div class="card stack"><h2>Κωδικοί SoftOne</h2><p class="mut" id="iinfo"></p>
+      <div><label for="file">Excel ειδών από το SoftOne</label><input id="file" type="file" accept=".xlsx,.xls,.csv" style="padding:10px"></div><button data-a="app">Φόρτωση από την εφαρμογή Taresso</button><div id="map" class="stack"></div></div>
+    <div class="card stack"><h2>Λίστες με περιγραφές</h2><p class="mut">Για είδη χωρίς κωδικό. Κάθε λίστα γίνεται κουμπί στην Καταμέτρηση.</p><div id="lists"></div>
+      <form id="flist" class="stack"><div><label for="lname">Όνομα λίστας</label><input id="lname" placeholder="π.χ. Επάνω όροφος" required></div>
+      <div><label for="lwho">Ποιος την απογράφει</label><select id="lwho"></select></div>
+      <div><label for="ltext">Περιγραφές, μία σε κάθε γραμμή</label><textarea id="ltext" rows="8" required></textarea></div><button>Αποθήκευση λίστας</button></form></div>
+    <div class="card stack"><h2>Προσωπικά links</h2><p class="mut">Κάθε link ανοίγει κατευθείαν με το όνομα του υπαλλήλου. Η «Αποστολή» ανοίγει Viber, μήνυμα ή email από το κινητό σου.</p><div id="links"></div></div>
+    <div class="card stack"><h2>Απογραφές</h2><div id="sess"></div>
+      <form id="fnew" class="stack"><div><label for="ntitle">Νέα απογραφή</label><input id="ntitle" placeholder="π.χ. Απογραφή 30/06/2027" required></div><button>Άνοιγμα νέας απογραφής</button></form></div>
+  </div>
+</section>
+</main>
+<style>#toast{position:fixed;left:16px;right:16px;bottom:88px;max-width:520px;margin:0 auto;background:#171511;color:#f0e8d8;border:1px solid var(--gold);border-radius:12px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:3;min-height:48px}#toast button{color:#e8cb7a;flex:none}</style>
+<div id="toast" role="status" hidden><span></span><button class="t" hidden>Αναίρεση</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id), LIVE=/(^|\.)(github\.io|taresso\.app)$/.test(location.hostname);
+const h=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem('apo_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('apo_'+k,JSON.stringify(v))}catch{}}};
+const LOCS=['Κόρινθος Εργοστάσιο','Κόρινθος Αποθήκη','Αθήνα','Κατάστημα Κολωνακίου'];
+// Όσοι είναι στην Κόρινθο διαλέγουν Εργοστάσιο ή Αποθήκη.
+const PEOPLE={
+ 'Αθήνα':['Διονύσης Λυπίτκας','Γιώργος Αγγελάκης','Γιάννης Μαλαβάζος','Αντώνης','Χρύσανθος Φουντουλάκης','Αναστάσης Καραμιχάλης','Παναγιώτης Γιαζιτζής','Νίκος Φωτόπουλος','Κωνσταντίνος Πασλής','Βαγγέλης Κοντορίνης','Πέπη Μπλίτσα'],
+ 'Κόρινθος':['Πέρης Ρούκης','Νώντας Καλλιακάτσος','Βασίλης Γούλας','Ανδρέας Ασλάνογλου','Σωτήρης Ψυχογιός','Πασχάλης','Βαγγέλης Σολωμός','Παναγιώτης Τσινάκης','Παναγιώτης Λιόντος','Βαγγέλης Κορνάρος','Δήμητρα Μαυροειδή','Φωτεινή'],
+ 'Κατάστημα Κολωνακίου':['Ζωγράφος Ασλάνογλου'],
+ 'Όλοι οι χώροι':['Βασίλης Ταρτάρης','Μαργαρίτα Αμπαδιωτάκη'],
+ 'Άλλοι':['Λευτέρης Γούναρης','Αλέξανδρος Στεργιόπουλος']};
+const HOME={'Δήμητρα Μαυροειδή':LOCS[0],'Φωτεινή':LOCS[0]}; // σταθερός χώρος μέσα στην Κόρινθο
+const ALIAS={'Πέπη':'Πέπη Μπλίτσα','Βαγγέλης':'Βαγγέλης Κορνάρος','Δήμητρα':'Δήμητρα Μαυροειδή','Βαγγέλης QC':'Βαγγέλης Κοντορίνης','Χρύσανθος':'Χρύσανθος Φουντουλάκης','Αναστάσης':'Αναστάσης Καραμιχάλης','Γιώργος QC':'Γιώργος Αγγελάκης','Βασίλης (κάψουλα)':'Βασίλης Γούλας','Ζωγράφος':'Ζωγράφος Ασλάνογλου','Διονύσης':'Διονύσης Λυπίτκας','Γιάννης':'Γιάννης Μαλαβάζος','Πέρης':'Πέρης Ρούκης','Νώντας':'Νώντας Καλλιακάτσος','Βασίλης':'Βασίλης Γούλας','Ανδρέας':'Ανδρέας Ασλάνογλου','Σωτήρης':'Σωτήρης Ψυχογιός'}; // παλιά ονόματα
+// Σταθερά προσωπικά links (?u=...). Μην αλλάξεις τα αριστερά: έχουν σταλεί σε κόσμο.
+const LINKS={lypitkas:'Διονύσης Λυπίτκας',aggelakis:'Γιώργος Αγγελάκης',malavazos:'Γιάννης Μαλαβάζος',antonis:'Αντώνης',fountoulakis:'Χρύσανθος Φουντουλάκης',karamichalis:'Αναστάσης Καραμιχάλης',giazitzis:'Παναγιώτης Γιαζιτζής',fotopoulos:'Νίκος Φωτόπουλος',paslis:'Κωνσταντίνος Πασλής',kontorinis:'Βαγγέλης Κοντορίνης',blitsa:'Πέπη Μπλίτσα',roukis:'Πέρης Ρούκης',kalliakatsos:'Νώντας Καλλιακάτσος',goulas:'Βασίλης Γούλας',andreas:'Ανδρέας Ασλάνογλου',psychogios:'Σωτήρης Ψυχογιός',paschalis:'Πασχάλης',solomos:'Βαγγέλης Σολωμός',tsinakis:'Παναγιώτης Τσινάκης',liontos:'Παναγιώτης Λιόντος',kornaros:'Βαγγέλης Κορνάρος',mavroeidi:'Δήμητρα Μαυροειδή',foteini:'Φωτεινή',zografos:'Ζωγράφος Ασλάνογλου',tartaris:'Βασίλης Ταρτάρης',ampadiotaki:'Μαργαρίτα Αμπαδιωτάκη',gounaris:'Λευτέρης Γούναρης',stergiopoulos:'Αλέξανδρος Στεργιόπουλος'};
+// Όσοι βλέπουν όλη την εταιρεία μπαίνουν στο Γραφείο και διαλέγουν χώρο μόνο όταν μετράνε
+const ALL='Όλοι οι χώροι',okLoc=(l,n)=>LOCS.includes(l)||(l===ALL&&groupOf(n)===ALL);
+const linkOf=u=>(LIVE?location.origin+location.pathname:'https://stock.taresso.app/')+'?u='+u;
+const groupOf=n=>Object.keys(PEOPLE).find(g=>PEOPLE[g].includes(n));
+// Ίδια αναζήτηση για τόνους, πεζά/κεφαλαία και ελληνικά/λατινικά γράμματα που μοιάζουν (Α/A, Ρ/P ...)
+const LOOK={'Α':'A','Β':'B','Ε':'E','Ζ':'Z','Η':'H','Ι':'I','Κ':'K','Μ':'M','Ν':'N','Ο':'O','Ρ':'P','Τ':'T','Υ':'Y','Χ':'X'};
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[ΑΒΕΖΗΙΚΜΝΟΡΤΥΧ]/g,c=>LOOK[c]).replace(/\s+/g,' ').trim();
+const has=(n,...a)=>a.some(x=>n.startsWith(norm(x)));
+const unit=u=>{const n=norm(u);return !n||n==='100'||has(n,'ΤΕΜ','ΤΜΧ','PCS')?'τμχ':has(n,'ΚΙΛ','KG','ΧΓΡ','ΧΛΓ')?'kg':String(u).trim()};
+const num=n=>Number(n).toLocaleString('el-GR',{maximumFractionDigits:3});
+const time=t=>new Date(t).toLocaleString('el-GR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+function parseQty(s){ s=String(s).replace(/\s/g,'');
+  if(/^\d{1,3}(\.\d{3})+,\d+$/.test(s)) s=s.replace(/\./g,'');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s)) return {e:`Το «${s}» δεν είναι σαφές. Γράψε ${s.replace(/\./g,'')} ή ${s.replace('.',',').replace(/0+$/,'')}.`};
+  s=s.replace(',','.'); return /^\d+(\.\d+)?$/.test(s)?{v:+(+s).toFixed(3)}:{e:'Γράψε την ποσότητα με αριθμό, π.χ. 12 ή 12,5.'} }
+
+const S={tab:'count',o:'match',me:ls.get('me',null),meta:{sid:'s2026',title:'Απογραφή 31/12/2026'},items:[],srv:{},out:ls.get('out',{}),cat:'',open:null,qty:'',n:60,edit:null,on:false,ready:false,imp:null,mq:{},det:'',lists:{},desc:[]};
+const byCode=new Map();
+const setItems=a=>{S.items=a.map(([c,d,u,k,b,q])=>({c,d,u:unit(u),k:k||'Χωρίς κατηγορία',b,bal:q??null,n:norm(c+' '+d+' '+(b||''))}));byCode.clear();S.items.forEach(i=>byCode.set(i.c,i))};
+
+const UN=['τμχ','kg','κιβώτια','σακιά','πακέτα'];
+// Λίστες περιγραφών: είδη χωρίς κωδικό που περιμένουν μέτρηση
+const setLists=o=>{S.lists=o||{};S.desc=Object.entries(S.lists).flatMap(([id,l])=>{let a=[];try{a=JSON.parse(l.items)}catch{}let m={};try{m=JSON.parse(l.map||'{}')}catch{}return a.map(d=>({c:id+'|'+d,d,u:'τμχ',k:l.name,free:1,who:l.who||'',codes:m[d]||[],n:norm(d+' '+(m[d]||[]).join(' '))}))});autoCat()};
+// Όποιος έχει δική του λίστα τη βλέπει πρώτη
+const autoCat=()=>{if(S.me&&!S.picked){const l=Object.values(S.lists).find(l=>l.who===S.me.name);if(l)S.cat=l.name}};
+const opts=i=>i.codes.map(c=>byCode.get(c)).filter(Boolean);
+/* ---------- Βάση ---------- */
+let DB=null;
+const DEMO=[['ΔΕΙΓΜΑ-101','Κολομβία πράσινος','kg','Πράσινος καφές'],['ΔΕΙΓΜΑ-102','Βραζιλία πράσινος','kg','Πράσινος καφές'],['ΔΕΙΓΜΑ-103','Αιθιοπία πράσινος','kg','Πράσινος καφές'],['ΔΕΙΓΜΑ-104','Γουατεμάλα πράσινος','kg','Πράσινος καφές'],['ΔΕΙΓΜΑ-201','Tigrato Blend 1kg','τμχ','Ψημένος καφές'],['ΔΕΙΓΜΑ-202','Supremo Blend 1kg','τμχ','Ψημένος καφές'],['ΔΕΙΓΜΑ-301','Ποτήρι χάρτινο 8oz','τμχ','Συσκευασία'],['ΔΕΙΓΜΑ-302','Ποτήρι χάρτινο 12oz','τμχ','Συσκευασία'],['ΔΕΙΓΜΑ-303','Σακούλα kraft 250g','τμχ','Συσκευασία'],['ΔΕΙΓΜΑ-304','Σακούλα kraft 1kg','τμχ','Συσκευασία']];
+const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(Error('load'));document.head.append(s)});
+const fail=e=>bar(/permission/i.test(e?.code||e?.message||'')?'Η βάση δεν επιτρέπει την αποθήκευση. Οι εγγραφές κρατιούνται σε αυτή τη συσκευή. Ειδοποίησε το γραφείο.':'Δεν υπάρχει σύνδεση με τη βάση. Οι εγγραφές κρατιούνται σε αυτή τη συσκευή και θα σταλούν μόλις συνδεθεί.',true);
+function bar(t,err){$('bar').hidden=!t;$('bar').className=err?'err':'';$('bart').textContent=t||''}
+async function start(){
+  if(!LIVE){S.out={};setItems(DEMO);S.on=S.ready=true;bar('Δοκιμή με δείγματα κωδικών. Οι εγγραφές εδώ δεν αποθηκεύονται.');
+    const t=Date.now();S.srv={d1:{by:'Φωτεινή',loc:'Κόρινθος Αποθήκη',code:'ΔΕΙΓΜΑ-302',desc:'Ποτήρι χάρτινο 12oz',unit:'τμχ',qty:2400,cat:'Συσκευασία',ts:t-9e5},d2:{by:'Ανδρέας Ασλάνογλου',loc:'Κόρινθος Εργοστάσιο',note:'σακουλάκι καφέ του τετάρτου, kraft',unit:'τμχ',qty:350,cat:'Συσκευασία',ts:t-6e5}};return refresh()}
+  const c=ls.get('items',null);if(c)setItems(c.a);setLists(ls.get('lists',null));
+  refresh();
+  try{const b='https://www.gstatic.com/firebasejs/9.23.0/firebase-';await load(b+'app-compat.js');await load(b+'database-compat.js')}catch(e){return fail(e)}
+  firebase.initializeApp({apiKey:'AIzaSyAK2y0OOV2Q8LFYs8okBLLobKX8nSGs3Eg',authDomain:'coral-network-853f6.firebaseapp.com',databaseURL:'https://coral-network-853f6-default-rtdb.europe-west1.firebasedatabase.app',projectId:'coral-network-853f6'});
+  const fdb=firebase.database();DB=fdb.ref('taresso_apografi');
+  fdb.ref('.info/connected').on('value',s=>{S.on=!!s.val();refresh()});
+  DB.child('lists').on('value',s=>{setLists(s.val());ls.set('lists',S.lists);refresh()},fail);
+  let sub=null;
+  DB.child('meta').on('value',s=>{const m=s.val();if(m)S.meta={...S.meta,...m};
+    if(m?.itemsV&&m.itemsV!==ls.get('items',{}).v)DB.child('items').once('value').then(x=>{const a=JSON.parse(x.val()||'[]');setItems(a);ls.set('items',{v:m.itemsV,a});refresh()},fail);
+    if(sub!==S.meta.sid){if(sub)DB.child('entries/'+sub).off();sub=S.meta.sid;S.srv={};S.ready=false;DB.child('entries/'+sub).on('value',s=>{S.srv=s.val()||{};S.ready=true;refresh()},fail)}
+    refresh()},fail);
+  Object.keys(S.out).forEach(send);
+}
+function send(k){const p=S.out[k],sig=JSON.stringify(p);if(!DB)return;const r=DB.child('entries/'+k);
+  (p===0?r.remove():r.update(p)).then(()=>{if(JSON.stringify(S.out[k])===sig){delete S.out[k];ls.set('out',S.out);refresh()}},fail)}
+function put(id,p){ // p=0 διαγραφή, αλλιώς πεδία προς ενημέρωση
+  if(!LIVE){if(p===0)delete S.srv[id];else S.srv[id]={...S.srv[id],...p};return refresh()}
+  const k=S.meta.sid+'/'+id;S.out[k]=p===0?0:{...(S.out[k]||{}),...p};ls.set('out',S.out);send(k);refresh()}
+function entries(){const e={...S.srv},pre=S.meta.sid+'/';
+  for(const k in S.out)if(k.startsWith(pre)){const id=k.slice(pre.length);if(S.out[k]===0)delete e[id];else e[id]={...e[id],...S.out[k]}}
+  return Object.entries(e).filter(([,v])=>v&&v.by&&v.qty!=null).map(([id,v])=>({id,...v,by:ALIAS[v.by]||v.by})).sort((a,b)=>b.ts-a.ts)}
+$('name').innerHTML='<option value="">Διάλεξε όνομα</option>'+Object.entries(PEOPLE).map(([g,l])=>`<optgroup label="${h(g)}">${l.map(n=>`<option>${h(n)}</option>`).join('')}</optgroup>`).join('')+'<option value="*">Άλλο όνομα…</option>';
+$('lwho').innerHTML='<option value="">Όλοι</option>'+Object.values(PEOPLE).flat().map(n=>`<option>${h(n)}</option>`).join('');
+$('locs').children[1].innerHTML=LOCS.map((l,i)=>`<label for="loc${i}"><input type="radio" name="loc" id="loc${i}" value="${h(l)}">${h(l)}</label>`).join('');
+const setLoc=v=>document.querySelectorAll('[name=loc]').forEach(x=>x.checked=x.value===v);
+function pick(n,loc){const g=groupOf(n);$('name').value=!n?'':g?n:'*';$('oname').hidden=$('name').value!=='*';if(n&&!g&&n!=='*')$('name2').value=n;
+  setLoc(LOCS.includes(loc)?loc:LOCS.includes(g)?g:HOME[n]||'');$('lhint').textContent=g==='Κόρινθος'&&!HOME[n]?'Διάλεξε Εργοστάσιο ή Αποθήκη.':g===ALL&&!S.want?'Χωρίς χώρο βλέπεις όλη την εταιρεία. Διάλεξε χώρο μόνο για να απογράψεις.':''}
+if(S.me&&ALIAS[S.me.name]){S.me.name=ALIAS[S.me.name];ls.set('me',S.me)}
+// Προσωπικό link: μπαίνει κατευθείαν, ρωτάει μόνο χώρο αν δεν είναι δεδομένος
+const own=LINKS[(new URLSearchParams(location.search).get('u')||'').toLowerCase()];
+const fixed=n=>{S.fixed=n;$('nwrap').hidden=!!n;$('notme').hidden=!n;$('hello').textContent=n||'Ποιος απογράφει;'};
+if(own){const g=groupOf(own),l=S.me?.name===own&&okLoc(S.me.loc,own)?S.me.loc:LOCS.includes(g)||g===ALL?g:HOME[own];fixed(own);if(l){S.me={name:own,loc:l};ls.set('me',S.me)}else{S.me=null;pick(own,'')}}
+if(S.me&&!okLoc(S.me.loc,S.me.name)){pick(S.me.name,'');S.me=null}
+if(S.me?.loc===ALL){S.tab='office';S.o='all'}
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+/* ---------- Εμφάνιση ---------- */
+let dirty=false,tt;
+function refresh(){const a=document.activeElement;if(a&&a.closest('#items,#match,#all,#mine,#map,#maps')&&/INPUT|SELECT/.test(a.tagName)){dirty=true;return head()}draw()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty){dirty=false;refresh()}},500));
+function toast(m,undo){const t=$('toast'),b=t.lastElementChild;t.firstElementChild.textContent=m;b.hidden=!undo;b.onclick=()=>{undo();t.hidden=true};t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?6000:3000)}
+function head(){const n=Object.keys(S.out).length,u=entries().filter(e=>!e.code).length;
+  $('title').textContent=S.meta.title;$('sync').textContent=!LIVE?'Δοκιμαστική λειτουργία':n?`${n} σε αναμονή αποστολής`:S.on?'Όλα αποθηκευμένα':'Χωρίς σύνδεση';
+  if(S.on&&$('bar').className==='err'&&!n)bar('');$('nb').textContent=u?` (${u})`:''}
+const tally=()=>{const m={};for(const e of entries()){if(e.code)(m[e.code]??=[]).push(e);if(e.li)(m[e.li]??=[]).push(e)}return m};
+const unitsum=l=>{const m={};l.forEach(e=>m[e.unit]=(m[e.unit]||0)+e.qty);return Object.entries(m).map(([u,q])=>num(q)+' '+u).join(' + ')};
+function draw(){
+  head();const v=S.me?S.tab:'start';
+  for(const x of ['start','count','mine','office'])$('v-'+x).hidden=x!==v;
+  $('nav').hidden=$('who').hidden=!S.me;$('fab').hidden=v!=='count'||!$('free').hidden;
+  if(S.me)$('who').textContent=S.me.name+(S.me.loc?' · '+S.me.loc:'');
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===S.tab));
+  ({start(){},count:drawCount,mine:drawMine,office:drawOffice})[v]();
+}
+function drawCount(){
+  const mineD=S.desc.filter(i=>!i.who||i.who===S.me.name),all=[...mineD,...S.items],ln=new Set(mineD.map(i=>i.k)),zero=i=>!i.free&&i.bal===0&&!S.zeros,cs={};all.forEach(i=>cs[i.k]=(cs[i.k]||0)+(i.bal===0?0:1));if(S.cat&&!(S.cat in cs))S.cat='';
+  $('cats').innerHTML=all.length?[['','Όλα']].concat(Object.keys(cs).sort((a,b)=>ln.has(b)-ln.has(a)||a.localeCompare(b,'el')).map(c=>[c,c])).map(([v,t])=>`<button data-cat="${h(v)}" aria-pressed="${v===S.cat}">${h(t)}${v?` (${cs[v]})`:''}</button>`).join(''):'';
+  const w=norm($('q').value).split(' ').filter(Boolean),t=tally();
+  const hit=i=>w.every(x=>i.n.includes(x));let r0=all.filter(i=>(!S.cat||i.k===S.cat)&&hit(i));const other=w.length&&S.cat&&!r0.length;if(other)r0=all.filter(hit);const r=w.length?r0:r0.filter(i=>!zero(i)||t[i.c]),hid=r0.length-r.length;if(w.length)r.sort((a,b)=>(a.bal===0)-(b.bal===0));
+  $('items').innerHTML=(other&&r.length?`<p class="mut" style="padding:12px 0">Δεν υπάρχει στην κατηγορία «${h(S.cat)}». Βρέθηκε σε άλλη:</p>`:'')+r.slice(0,S.n).map(i=>{const l=t[i.c],o=S.open===i.c;return `<div class="it${o?' open':''}"><button data-open="${h(i.c)}" aria-expanded="${o}"><span><b>${h(i.d)}</b><span class="mut">${i.free?h(i.codes.join(', ')||'Χωρίς κωδικό'):h(i.c)}</span></span><span class="q ${l?'done':'mut'}">${l?h(unitsum(l)):h(i.u)}</span></button>${o?`
+    ${l?`<p class="mut" style="margin-bottom:10px">Ήδη μετρημένο: ${l.map(e=>h(`${e.by}${e.loc?' ('+e.loc+')':''} ${num(e.qty)}${i.free?' '+e.unit+(e.note&&e.note!==i.d?' '+e.note.replace(i.d+', ',''):''):''}`)).join(', ')}. Η νέα ποσότητα προστίθεται.</p>`:''}
+    ${i.free?`<form class="df" data-save="${h(i.c)}">${opts(i).length?`<select class="w" id="icode" aria-label="Είδος SoftOne">${opts(i).length>1?'<option value="">Διάλεξε είδος</option>':''}${opts(i).map(x=>`<option value="${h(x.c)}">${h(x.d+' · '+x.c)}</option>`).join('')}<option value="-">Άλλο, χωρίς κωδικό</option></select>`:''}<input class="w" id="idet" autocomplete="off" aria-label="Μέγεθος, χρώμα ή μάρκα" placeholder="Μέγεθος, χρώμα, μάρκα (προαιρετικό)" value="${h(S.det)}"><input class="q1" id="iq" inputmode="decimal" autocomplete="off" aria-label="Ποσότητα" placeholder="Ποσότητα" value="${h(S.qty)}"><select id="iu" aria-label="Μονάδα">${UN.map(u=>`<option>${u}`).join('')}</select><button class="p w">Καταχώριση</button></form>`:`<form class="qf" data-save="${h(i.c)}"><input id="iq" inputmode="decimal" autocomplete="off" aria-label="Ποσότητα" placeholder="Ποσότητα" value="${h(S.qty)}"><span>${h(i.u)}</span><button class="p">Καταχώριση</button></form>`}`:''}</div>`}).join('')
+    +(r.length>S.n?`<button data-a="more" style="width:100%;margin-top:12px">Εμφάνιση περισσότερων (${r.length-S.n})</button>`:'')
+    +(hid?`<button data-a="zeros" style="width:100%;margin-top:12px">Δείξε και είδη με μηδενικό υπόλοιπο (${hid})</button>`:'')
+    +(r.length||hid?'':`<p style="padding:20px 0">${all.length?`Δεν βρέθηκε κωδικός${S.cat?` στην κατηγορία «${h(S.cat)}»`:''}. Μπορείς να τον γράψεις με περιγραφή από το κουμπί κάτω.`:'Δεν έχουν περαστεί ακόμα οι κωδικοί SoftOne (Γραφείο, καρτέλα Ρυθμίσεις). Μπορείς ήδη να καταχωρίζεις με περιγραφή.'}</p>`);
+}
+function card(e,office){
+  if(S.edit===e.id)return `<form class="card stack" data-edit="${h(e.id)}"><b>${h(e.desc||e.note)}</b>
+    ${e.code?'':`<div><label for="en">Περιγραφή</label><input id="en" value="${h(e.note)}"></div>`}<div class="g"><div><label for="eq">Ποσότητα</label><input id="eq" inputmode="decimal" value="${h(String(e.qty).replace('.',','))}"></div><div><label for="eu">Μονάδα</label><input id="eu" value="${h(e.unit)}"></div></div><div><label for="el">Χώρος</label><select id="el">${[...new Set([e.loc||'',...LOCS])].map(l=>`<option value="${h(l)}"${l===(e.loc||'')?' selected':''}>${h(l||'Χωρίς χώρο')}</option>`).join('')}</select></div>
+    <div class="row"><button class="p">Αποθήκευση</button><button type="button" data-a="edit0">Άκυρο</button></div></form>`;
+  return `<div class="card"><div style="display:flex;justify-content:space-between;gap:12px"><div><b>${h(e.code?e.desc:e.note)}</b><p class="mut">${e.code?h(e.code):'Χωρίς κωδικό'}</p></div><span class="q">${num(e.qty)} ${h(e.unit)}</span></div>
+    ${e.code&&e.note?`<p class="note">Σχόλιο απογραφής: ${h(e.note)}</p>`:''}<p class="mut">${office?h(e.by)+' · ':''}${e.loc?h(e.loc)+' · ':''}${time(e.ts)}</p>
+    <div class="row"><button class="t" data-ed="${h(e.id)}">Διόρθωση</button>${office&&e.code&&e.note?`<button class="t" data-un="${h(e.id)}">Αλλαγή κωδικού</button>`:''}<button class="t d" data-del="${h(e.id)}">Διαγραφή</button></div></div>`}
+function drawMine(){const l=entries().filter(e=>e.by===S.me.name);$('minesum').textContent=l.length===1?'1 εγγραφή':l.length?`${l.length} εγγραφές`:'';$('mine').innerHTML=l.map(e=>card(e)).join('')||'<p>Δεν έχεις καταχωρίσει κάτι ακόμα. Ξεκίνα από την Καταμέτρηση.</p>'}
+const STOP=new Set(['για','με','και','σε','απο','των','the'].map(norm)),SYN=Object.fromEntries([['θερμός','thermos'],['βαλβίδα','valve'],['σέικερ','shaker'],['τάμπερ','tamper'],['σακούλες','σακουλακι'],['σακούλες','craft'],['χριστουγεννιάτικα','xmas'],['κουλέρ','cooler'],['τηλεμετρίες','telemetr'],['πινακίδες','πινακιδ'],['γαλατιέρες','milk pitcher'],['δοσομετρητές','δοσομετρ'],['διαφημιστικά','stand'],['take','χαρτινο'],['δοχεία','δοχει'],['γυάλινα','glass'],['matte','mat']].reduce((m,[a,b])=>(m.set(norm(a),[...(m.get(norm(a))||[]),norm(b)]),m),new Map));
+function suggest(txt,n=5){const w=[...new Set(norm(txt).split(/[^A-ZΑ-Ω0-9]+/).filter(x=>x.length>1&&!STOP.has(x)).flatMap(x=>[x,...(SYN[x]||[])]))];if(!w.length)return[];
+  const f=norm(txt);return S.items.map(i=>{let s=norm(i.c)===f?999:0;for(const x of w)s+=i.n.includes(x)?x.length+2:x.length>4&&i.n.includes(x.slice(0,Math.max(4,x.length-2)))?x.length-1:0;return[s&&i.bal>0?s+1.5:s,i]}).filter(x=>x[0]>2).sort((a,b)=>b[0]-a[0]||a[1].d.length-b[1].d.length).slice(0,n).map(x=>x[1])}
+const sugs=e=>[...new Set([...(S.mq[e.id]?[]:(S.desc.find(x=>x.c===e.li)?.codes||[]).map(c=>byCode.get(c)).filter(Boolean)),...suggest(S.mq[e.id]??e.note)])].map(i=>`<button data-as="${h(e.id)}" data-code="${h(i.c)}"><b>${h(i.c)}</b> ${h(i.d)} <span class="mut">${h(i.u)}</span></button>`).join('')||'<p class="mut" style="margin-top:8px">Κανένας κωδικός. Δοκίμασε άλλη λέξη.</p>';
+const mapSug=i=>suggest(S.lq??i.d,8).filter(x=>!i.codes.includes(x.c)).map(x=>`<button data-ma="${h(i.c)}" data-code="${h(x.c)}"><b>${h(x.c)}</b> ${h(x.d)} <span class="mut">${h(x.u)}</span></button>`).join('')||'<p class="mut" style="margin-top:8px">Κανένας κωδικός. Γράψε άλλη λέξη ή τον κωδικό.</p>';
+function mapRow(i){const o=S.mo===i.c;return `<div class="it${o?' open':''}"><button data-mo="${h(i.c)}" aria-expanded="${o}"><span><b>${h(i.d)}</b>${o&&i.codes.length?'':i.codes.map(c=>`<span class="mut" style="display:block">${h(c)} · ${h(byCode.get(c)?.d||'δεν υπάρχει στη λίστα κωδικών')}</span>`).join('')||'<span class="mut">Χωρίς κωδικό</span>'}</span><span class="q ${i.codes.length?'done':'mut'}">${i.codes.length?'Έτοιμο':'Βάλε κωδικό'}</span></button>${o?`
+  ${i.codes.map(c=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-bottom:8px"><span><b>${h(c)}</b> ${h(byCode.get(c)?.d||'')}</span><button class="t d" data-mr="${h(i.c)}" data-code="${h(c)}" style="flex:none">Αφαίρεση</button></div>`).join('')}
+  <input id="lq" data-lq="${h(i.c)}" autocomplete="off" aria-label="Κωδικός SoftOne ή λέξη" placeholder="Κωδικός SoftOne ή λέξη" value="${h(S.lq||'')}"><div class="sug">${mapSug(i)}</div>`:''}</div>`}
+async function setMap(key,fn){const i=S.desc.find(x=>x.c===key),id=key.slice(0,key.indexOf('|')),l=S.lists[id];if(!i)return;let m={};try{m=JSON.parse(l.map||'{}')}catch{}
+  const a=fn(m[i.d]||[]);if(a.length)m[i.d]=a;else delete m[i.d];if(!await putList(id,{...l,map:JSON.stringify(m)}))return;
+  // Ό,τι έχει ήδη μετρηθεί με αυτή την περιγραφή, χωρίς λεπτομέρεια, παίρνει τον μοναδικό κωδικό
+  const it=a.length===1&&byCode.get(a[0]),es=it?entries().filter(e=>e.li===key&&!e.code&&e.note===i.d):[];es.forEach(e=>put(e.id,{code:it.c,desc:it.d,mby:S.me.name}));
+  toast(a.length?`«${i.d}»: ${a.join(', ')}${es.length?es.length===1?'. Ενημερώθηκε 1 εγγραφή.':`. Ενημερώθηκαν ${es.length} εγγραφές.`:''}`:`«${i.d}»: χωρίς κωδικό`)}
+function drawOffice(){
+  const all=entries(),un=all.filter(e=>!e.code);
+  $('otabs').innerHTML=[['match',`Χωρίς κωδικό (${un.length})`],['map',`Αντιστοίχιση λίστας (${S.desc.filter(i=>i.codes.length).length}/${S.desc.length})`],['all',`Εγγραφές (${all.length})`],['sum','Σύνολα και Excel'],['set','Ρυθμίσεις']].map(([k,t])=>`<button data-o="${k}" aria-pressed="${k===S.o}">${t}</button>`).join('');
+  for(const k of ['match','map','all','sum','set'])$('o-'+k).hidden=k!==S.o;
+  if(S.o==='match')$('match').innerHTML=un.map(e=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:12px"><b>${h(e.note)}</b><span class="q">${num(e.qty)} ${h(e.unit)}</span></div><p class="mut">${h(e.by)}${e.loc?' · '+h(e.loc):''}${e.cat?' · '+h(e.cat):''} · ${time(e.ts)}</p>
+    <input data-mq="${h(e.id)}" id="mq-${h(e.id)}" aria-label="Κωδικός SoftOne ή λέξη" placeholder="Κωδικός SoftOne ή λέξη" autocomplete="off" value="${h(S.mq[e.id]||'')}" style="margin-top:10px"><div class="sug">${sugs(e)}</div></div>`).join('')||'<p>Όλες οι εγγραφές έχουν κωδικό.</p>';
+  if(S.o==='map')$('maps').innerHTML=S.desc.length?Object.entries(S.lists).map(([id,l])=>`<h2 style="margin:16px 0 8px">${h(l.name)}</h2><div class="list">${S.desc.filter(i=>i.c.startsWith(id+'|')).map(mapRow).join('')}</div>`).join(''):'<p>Δεν υπάρχει λίστα με περιγραφές.</p>';
+  if(S.o==='all'){const w=norm($('oq').value).split(' ').filter(Boolean),l=all.filter(e=>{const n=norm([e.code,e.desc,e.note,e.by,e.loc].join(' '));return w.every(x=>n.includes(x))});$('all').innerHTML=l.slice(0,200).map(e=>card(e,1)).join('')+(l.length>200?`<p class="mut" style="margin-top:12px">Φαίνονται οι 200 πιο πρόσφατες από ${l.length}. Χρησιμοποίησε την αναζήτηση.</p>`:'')||'<p>Καμία εγγραφή.</p>'}
+  if(S.o==='sum'){const n=left().length;$('left').textContent=n?`${num(n)} είδη με υπόλοιπο στο SoftOne δεν έχουν μετρηθεί ακόμα. Θα τα βρεις στο Excel.`:''}
+  if(S.o==='sum')$('sum').innerHTML=totals().map(t=>`<div class="it" style="display:flex;justify-content:space-between;gap:12px;padding:12px 0"><span><b>${h(t.desc)}</b><span class="mut">${h(t.code)}</span><span class="mut" style="display:block">${Object.entries(t.loc).map(([l,q])=>h(l+': '+num(q))).join(' · ')}</span>${t.mix?'<span class="mut" style="color:var(--red);display:block">Έχει μετρηθεί σε διαφορετικές μονάδες</span>':''}</span><span class="q">${num(t.qty)} ${h(t.unit)}${t.bal!==null?`<span class="mut" style="display:block;font-weight:400">SoftOne ${num(t.bal)}</span>`:''}${t.diff===null?'':`<span style="display:block;color:var(${t.diff?'--red':'--ok'})">${t.diff?'Διαφορά '+sgn(t.diff):'Συμφωνεί'}</span>`}</span></div>`).join('')||'<p style="padding:16px 0">Κανένα σύνολο ακόμα.</p>';
+  if(S.o==='set'){$('links').innerHTML=Object.entries(LINKS).map(([u,n])=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${h(n)}</b><p class="mut" style="overflow-wrap:anywhere">${h(linkOf(u))}</p><div class="row"><button class="t" data-lc="${u}">Αντιγραφή</button>${navigator.share?`<button class="t" data-ls="${u}">Αποστολή</button>`:''}</div></div>`).join('');
+    $('lists').innerHTML=Object.entries(S.lists).map(([k,l])=>`<div class="row" style="justify-content:space-between"><span><b>${h(l.name)}</b> <span class="mut">${S.desc.filter(i=>i.c.startsWith(k+'|')).length} περιγραφές${l.who?' · '+h(l.who):''}</span></span><span><button class="t" data-le="${h(k)}">Αλλαγή</button><button class="t d" data-ld="${h(k)}">Διαγραφή</button></span></div>`).join('')||'<p class="mut">Καμία λίστα.</p>';
+    $('iinfo').textContent=S.items.length?`${num(S.items.length)} κωδικοί${S.meta.itemsAt?', ενημέρωση '+time(S.meta.itemsAt):''}. Νέο αρχείο αντικαθιστά τη λίστα. Οι εγγραφές μένουν.`:'Δεν έχουν περαστεί κωδικοί.';
+    const ss={[S.meta.sid]:S.meta.title,...S.meta.sessions};$('sess').innerHTML=Object.entries(ss).map(([k,t])=>`<div class="row" style="justify-content:space-between;min-height:48px"><span>${h(t)}</span>${k===S.meta.sid?'<b class="done">Ενεργή</b>':`<button data-act="${h(k)}">Κάνε ενεργή</button>`}</div>`).join('')}
+}
+const left=()=>{const c=new Set(entries().map(e=>e.code));return S.items.filter(i=>i.bal&&!c.has(i.c))};
+const sgn=n=>(n>0?'+':'')+num(n);
+function totals(){const m=new Map(),us={};for(const e of entries()){if(!e.code)continue;const k=e.code+'|'+e.unit;(us[e.code]??=new Set).add(e.unit).add(byCode.get(e.code)?.u||e.unit);
+    const t=m.get(k)||{code:e.code,desc:byCode.get(e.code)?.d||e.desc,cat:byCode.get(e.code)?.k||e.cat||'',unit:e.unit,qty:0,by:new Set,notes:new Set,loc:{}};t.qty=+(t.qty+e.qty).toFixed(3);t.by.add(e.by);if(e.note)t.notes.add(e.note);const L=e.loc||'Χωρίς χώρο';t.loc[L]=+((t.loc[L]||0)+e.qty).toFixed(3);m.set(k,t)}
+  return[...m.values()].map(t=>{const i=byCode.get(t.code),mix=us[t.code].size>1,bal=i?.bal??null;return{...t,mix,bal,diff:mix||bal===null?null:+(t.qty-bal).toFixed(3)}}).sort((a,b)=>a.cat.localeCompare(b.cat,'el')||a.code.localeCompare(b.code,'el',{numeric:true}))}
+
+/* ---------- Excel ---------- */
+const xl=async()=>{if(!window.XLSX)await load('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');return XLSX};
+async function exportXls(){
+  if(!LIVE)return toast('Στη δοκιμή δεν κατεβαίνει αρχείο. Λειτουργεί στην κανονική σελίδα.');
+  let X;try{X=await xl()}catch{return toast('Χρειάζεται σύνδεση για το Excel.')}
+  const T=totals(),E=entries(),L=[...new Set(E.map(e=>e.loc||'Χωρίς χώρο'))].sort(),wb=X.utils.book_new();
+  const add=(n,rows,w)=>{const s=X.utils.aoa_to_sheet(rows);s['!cols']=w.map(wch=>({wch}));s['!autofilter']={ref:s['!ref']};X.utils.book_append_sheet(wb,s,n)};
+  add('Σύνολα',[['Κωδικός SoftOne','Περιγραφή SoftOne','Κατηγορία','Μονάδα','Ποσότητα','Υπόλοιπο SoftOne','Διαφορά',...L,'Απογράφοντες','Σχόλια απογραφής','Έλεγχος'],...T.map(t=>[t.code,t.desc,t.cat,t.unit,t.qty,t.bal,t.diff,...L.map(l=>t.loc[l]??null),[...t.by].join(', '),[...t.notes].join(' | '),t.mix?'Διαφορετικές μονάδες':''])],[18,44,22,10,12,16,12,...L.map(()=>14),26,44,22]);
+  add('Αναλυτικά',[['Απογράφων','Χώρος','Κωδικός SoftOne','Περιγραφή SoftOne','Μονάδα','Ποσότητα','Περιγραφή απογράφοντα','Ημερομηνία'],...E.map(e=>[e.by,e.loc||'',e.code||'',e.code?e.desc:'',e.unit,e.qty,e.note||'',time(e.ts)])],[24,16,18,44,10,12,44,18]);
+  add('Χωρίς κωδικό',[['Απογράφων','Χώρος','Περιγραφή απογράφοντα','Μονάδα','Ποσότητα'],...E.filter(e=>!e.code).map(e=>[e.by,e.loc||'',e.note,e.unit,e.qty])],[24,16,50,10,12]);
+  add('Δεν μετρήθηκαν',[['Κωδικός SoftOne','Περιγραφή SoftOne','Κατηγορία','Μονάδα','Υπόλοιπο SoftOne'],...left().sort((a,b)=>a.k.localeCompare(b.k,'el')||a.c.localeCompare(b.c)).map(i=>[i.c,i.d,i.k,i.u,i.bal])],[18,48,24,10,16]);
+  X.writeFile(wb,S.meta.title.replace(/[^\p{L}\p{N} ._-]+/gu,'-')+'.xlsx')}
+async function readFile(f){
+  $('map').innerHTML='<p>Διάβασμα…</p>';
+  try{const X=await xl(),wb=X.read(await f.arrayBuffer(),{type:'array'});
+    const rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''}),num=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+    const hi=rows.slice(0,25).findIndex(r=>r.filter(c=>c!=='').length>1&&r.some(c=>has(norm(c),'ΚΩΔ')));if(hi<0)throw Error('Δεν βρέθηκε γραμμή τίτλων με στήλη «Κωδικός».');
+    const H=rows[hi].map(String),N=H.map(norm),find=(...rs)=>{for(const r of rs){const k=norm(r.replace(/[=^]/g,'')),i=N.findIndex(x=>r[0]==='='?x===k:r[0]==='^'?x.startsWith(k):x.includes(k));if(i>=0)return i}return-1};
+    S.imp={H,rows:rows.slice(hi+1),num:num.slice(hi+1),m:{code:find('=Κωδικός','^Κωδ'),desc:find('=Περιγραφή','Περιγραφή','Όνομα'),unit:find('=Μ.Μ','=ΜΜ','^Μ.Μ','Μονάδα'),cat:find('Εμπορική κατ','Κατηγορία','Ομάδα'),bar:find('Barcode'),bal:find('^Υπολ.','Υπόλοιπο')},cm:{...NAMED,...JSON.parse(S.meta.catMap||'{}')}};drawMap()
+  }catch(e){S.imp=null;$('map').innerHTML=`<p style="color:var(--red)">${h(/βρέθηκε/.test(e.message)?e.message:'Το αρχείο δεν διαβάστηκε. Αποθήκευσέ το ως .xlsx και δοκίμασε ξανά.')}</p>`}}
+// Κωδικοί που υπάρχουν ήδη στην εφαρμογή. Ο ίδιος κωδικός υπάρχει και ως «8» και ως «00008»: κρατάμε τον πενταψήφιο.
+async function fromApp(){
+  if(!LIVE)return toast('Λειτουργεί στην κανονική σελίδα.');if(!DB||!S.on)return toast('Χρειάζεται σύνδεση.');
+  $('map').innerHTML='<p>Διάβασμα…</p>';let v;try{v=(await DB.root.child('taresso_products').once('value')).val()||{}}catch(e){$('map').innerHTML='';return fail(e)}
+  const m={};for(const [k,p] of Object.entries(v)){if(!p?.name)continue;const c=/^\d{1,5}$/.test(k)?k.padStart(5,'0'):k,full=!!p.unit;if(m[c]&&!full)continue;
+    const cat=full?p.category||'':'',sub=(full?p.logCategory:p.category)||'';m[c]=[c,p.name,p.unit||'',/^2α/i.test(cat)||!cat?sub||cat:cat,cat,sub]}
+  S.imp={H:['Κωδικός','Περιγραφή','Μονάδα','Κατηγορία απογραφής','Κατηγορία SoftOne','Υποκατηγορία'],rows:Object.keys(m).sort().map(k=>m[k]),m:{code:0,desc:1,unit:2,cat:3,bar:-1,bal:-1},cm:JSON.parse(S.meta.catMap||'{}')};drawMap()}
+const NAMED={'ΠΡΑΣΙΝΟΣ ΚΑΦΕΣ':'Πράσινος καφές','ΨΗΜΕΝΟΣ ΚΑΦΕΣ':'Ψημένος καφές','2α ΠΡΟΙΟΝΤΑ':'2α Προϊόντα','ΣΥΣΚΕΥΑΣΙΑ':'Συσκευασία','ΜΗΧΑΝΗΜΑΤΑ':'Μηχανήματα','ΜΗΧΑΝΗΜΑΤΑ ΕΜΠΟΡΕΥΜΑΤΑ':'Μηχανήματα εμπορεύματα','Μηχανές Προς Εγγυοδοσία':'Μηχανές προς εγγυοδοσία','ΑΝΤΑΛΛΑΚΤΙΚΑ ΜΗΧΑΝΗΜΑΤΩΝ':'Ανταλλακτικά','ΦΙΛΤΡΑ-ΚΕΦΑΛΕΣ-ΚΑΘΑΡΙΣΤΙΚΑ ΜΗΧΑΝΗΜΑΤΩΝ':'Φίλτρα και καθαριστικά','ΑΞΕΣΟΥΑΡ':'Αξεσουάρ','ΔΙΑΦΗΜ. ΥΛΙΚΟ ΑΠΟ ΜΕΤ. ΠΑΓΙΟΥ':'Διαφημιστικό υλικό','ΕΜΠΟΡΕΥΜΑ':'Εμπόρευμα','ΠΑΓΙΟ':'Πάγια','ΔΙΑΦΟΡΑ':'Διάφορα','ΠΑΛΕΤΕΣ':'Παλέτες','ΑΖΩΤΟ-ΠΡΟΠΑΝΙΟ':'Άζωτο και προπάνιο','ΥΠΗΡΕΣΙΕΣ':'Υπηρεσίες','ΕΚΠΤΩΣΕΙΣ':'Εκπτώσεις'};
+NAMED['ΔΙΑΦHΜIΣΤΙΚΟ ΥΛΙΚΟ']='Διαφημιστικό υλικό'; // στο SoftOne έχει λατινικά H και I
+function built(){const {rows,m,cm,num}=S.imp,seen=new Set,o=[],c={};rows.forEach((r,ri)=>{const g=k=>m[k]<0?'':String(r[m[k]]??'').trim(),code=g('code'),d=g('desc');if(!code||!d||seen.has(code))return;seen.add(code);const k=g('cat')||'Χωρίς κατηγορία';c[k]=(c[k]||0)+1;if(cm[k]==='-')return;const q=num&&m.bal>=0?num[ri]?.[m.bal]:'';o.push([code,d,unit(g('unit')),cm[k]||k,g('bar'),typeof q==='number'?+q.toFixed(3):null])});return{o,c}}
+function drawMap(){const {H,m,cm}=S.imp,{o,c}=built(),ks=Object.keys(c).sort((a,b)=>c[b]-c[a]);
+  $('map').innerHTML=`<div class="g" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${[['code','Κωδικός'],['desc','Περιγραφή'],['unit','Μονάδα'],['cat','Κατηγορία'],['bal','Υπόλοιπο SoftOne'],['bar','Barcode']].map(([k,t])=>`<div><label for="m-${k}">${t}</label><select id="m-${k}" data-m="${k}"><option value="-1">Καμία${H.map((x,i)=>`<option value="${i}"${m[k]===i?' selected':''}>${h(x||'Στήλη '+(i+1))}`).join('')}</select></div>`).join('')}</div>
+   <p>${num(o.length)} κωδικοί. Παράδειγμα: ${o[0]?h(o[0].slice(0,3).join(' · ')):'κανένας'}</p>
+   ${ks.length>60?`<p style="color:var(--red)">Βγαίνουν ${ks.length} κατηγορίες. Διάλεξε πιο γενική στήλη, αν υπάρχει.</p>`:`<p class="mut">Ονόματα κουμπιών φίλτρου. Άλλαξέ τα αν θέλεις. Ίδιο όνομα σε δύο κατηγορίες τις ενώνει. Με παύλα (-) η κατηγορία μένει εκτός απογραφής.</p>${ks.map((k,i)=>`<div><label for="c-${i}" class="mut">${h(k)} (${c[k]})</label><input id="c-${i}" data-cm="${h(k)}" value="${h(cm[k]||k)}"></div>`).join('')}`}
+   <button class="p" data-a="imp" ${o.length?'':'disabled'} style="width:100%">Πέρασμα ${num(o.length)} κωδικών</button>`}
+// Τα ίδια είδη και στην κεντρική εφαρμογή. Στη φόρμα παραγγελιών φαίνονται μόνο όσα πωλούνται (καφές και 2α προϊόντα).
+async function toApp(){const {rows,m,num:nm}=S.imp,ref=DB.root.child('taresso_products'),old=(await ref.once('value')).val()||{},up=[],seen=new Set,now=Date.now();
+  rows.forEach((r,ri)=>{const g=k=>m[k]<0?'':String(r[m[k]]??'').trim(),code=g('code'),name=g('desc');if(!code||!name||seen.has(code))return;seen.add(code);
+    const k=code.replace(/[.#$\/\[\]]/g,'_'),cat=g('cat')||'Χωρίς κατηγορία',q=nm[ri]?.[m.bal],e={...old[k],code,name,unit:g('unit'),category:cat,updatedAt:now};if(typeof q==='number')e.stock=q;
+    if(/^(ΨΗΜΕΝΟΣ ΚΑΦΕΣ|2α ΠΡΟΙΟΝΤΑ)$/.test(cat))delete e.noOrder;else e.noOrder=true;up.push([k,e])});
+  for(let i=0;i<up.length;i+=500){$('map').innerHTML=`<p>Ενημέρωση εφαρμογής: ${num(i)} από ${num(up.length)}…</p>`;await ref.update(Object.fromEntries(up.slice(i,i+500)))}return up.length}
+async function doImport(){const {o}=built(),meta={itemsV:Date.now(),itemsAt:Date.now(),catMap:JSON.stringify(S.imp.cm)};
+  if(LIVE){if(!DB||!S.on)return toast('Χρειάζεται σύνδεση για το πέρασμα κωδικών.');
+    try{await DB.update({items:JSON.stringify(o),'meta/itemsV':meta.itemsV,'meta/itemsAt':meta.itemsAt,'meta/catMap':meta.catMap});if(S.imp.num)await toApp()}catch(e){return fail(e)}ls.set('items',{v:meta.itemsV,a:o})}
+  Object.assign(S.meta,meta);setItems(o);S.imp=null;$('map').innerHTML='';$('file').value='';toast(`Πέρασαν ${num(o.length)} κωδικοί.`);draw()}
+async function putList(id,v){if(LIVE){if(!DB||!S.on)return toast('Χρειάζεται σύνδεση.'),false;try{await DB.update({['lists/'+id]:v})}catch(e){fail(e);return false}}
+  const o={...S.lists};if(v)o[id]=v;else delete o[id];setLists(o);draw();return true}
+async function activate(sid,title){
+  if(LIVE){if(!DB||!S.on)return toast('Χρειάζεται σύνδεση.');try{await DB.update({'meta/sid':sid,'meta/title':title,['meta/sessions/'+S.meta.sid]:S.meta.title,['meta/sessions/'+sid]:title})}catch(e){return fail(e)}}
+  else{S.meta={...S.meta,sessions:{...S.meta.sessions,[S.meta.sid]:S.meta.title,[sid]:title},sid,title};S.srv={};draw()}toast('Ενεργή: '+title)}
+
+/* ---------- Ενέργειες ---------- */
+function save(p){const id=nid();put(id,{by:S.me.name,loc:S.me.loc||'',ts:Date.now(),...p});toast(`Καταχωρίστηκε: ${num(p.qty)} ${p.unit}`,()=>put(id,0))}
+document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target;
+  if(f.id==='fstart'){let n=$('name').value;if(n==='*')n=$('name2').value.trim().replace(/\s+/g,' ');const l=document.querySelector('[name=loc]:checked')?.value||(groupOf(n)===ALL&&!S.want?ALL:'');if(!n)return toast('Διάλεξε ή γράψε όνομα.');if(!l)return toast('Διάλεξε χώρο.');S.me={name:n,loc:l};ls.set('me',S.me);S.picked=false;S.cat='';autoCat();S.want=false;S.tab=l===ALL?'office':'count';if(l===ALL)S.o='all';return draw()}
+  if(f.id==='fnew'){const t=$('ntitle').value.trim();if(t){$('ntitle').value='';activate('s'+Date.now().toString(36),t)}return}
+  if(f.id==='flist'){const n=$('lname').value.trim(),a=[...new Set($('ltext').value.split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean))];if(!n||!a.length)return;
+    const id=Object.keys(S.lists).find(k=>norm(S.lists[k].name)===norm(n))||'l'+Date.now().toString(36);putList(id,{...S.lists[id],name:n,items:JSON.stringify(a),who:$('lwho').value}).then(ok=>{if(ok){f.reset();toast(`Αποθηκεύτηκε: ${n}, ${a.length} περιγραφές.`)}});return}
+  if(f.dataset.save!=null){const r=parseQty($('iq').value);if(r.e)return toast(r.e);const i=byCode.get(f.dataset.save)||S.desc.find(x=>x.c===f.dataset.save);if(!i)return;const cv=$('icode')?.value;if(cv==='')return toast('Διάλεξε είδος ή «Άλλο, χωρίς κωδικό».');const cd=byCode.get(cv),det=S.det.trim(),u=i.free?$('iu').value:i.u;document.activeElement.blur();S.open=null;S.qty=S.det='';if(i.free)return save({...(cd?{code:cd.c,desc:cd.d}:{}),note:i.d+(det?', '+det:''),li:i.c,unit:u,cat:i.k,qty:r.v});return save({code:i.c,desc:i.d,unit:i.u,cat:i.k,qty:r.v})}
+  if(f.id==='free'){const d=$('fdesc').value.trim(),r=parseQty($('fqty').value);if(!d)return;if(r.e)return toast(r.e);const u=$('funit').value;f.reset();f.hidden=true;$('q').value='';return save({note:d,unit:u,cat:S.cat,qty:r.v})}
+  if(f.dataset.edit){const r=parseQty($('eq').value);if(r.e)return toast(r.e);const p={qty:r.v,unit:unit($('eu').value),loc:$('el').value};if($('en')){const n=$('en').value.trim();if(!n)return toast('Γράψε περιγραφή.');p.note=n}document.activeElement.blur();S.edit=null;put(f.dataset.edit,p);toast('Η διόρθωση αποθηκεύτηκε.')}
+});
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.tab==='count'&&S.me.loc===ALL){S.want=true;pick(S.me.name,'');S.me=null;draw();toast('Διάλεξε χώρο για να απογράψεις.')}
+  else if(d.tab){S.tab=d.tab;S.edit=null;draw();scrollTo(0,0)}
+  else if(d.o){S.o=d.o;S.edit=null;draw()}
+  else if(d.cat!=null){S.picked=true;S.zeros=false;S.cat=d.cat;S.n=60;S.open=null;S.qty='';const x=$('cats').scrollLeft;draw();$('cats').scrollLeft=x}
+  else if(d.open!=null){S.open=S.open===d.open?null:d.open;S.qty=S.det='';draw();$('iq')?.focus()}
+  else if(d.ed){S.edit=d.ed;draw()}
+  else if(d.del){const e=entries().find(x=>x.id===d.del);if(!e)return;const {id,...v}=e;put(id,0);toast('Διαγράφηκε.',()=>put(id,v))}
+  else if(d.as){const i=byCode.get(d.code);delete S.mq[d.as];const e=entries().find(x=>x.id===d.as);put(d.as,{code:i.c,desc:i.d,mby:S.me.name});toast(e&&e.unit!==i.u?`Μπήκε ο ${i.c}. Προσοχή: μετρήθηκε σε ${e.unit}, το SoftOne έχει ${i.u}.`:`Μπήκε ο κωδικός ${i.c}.`,()=>put(d.as,{code:null,desc:null,mby:null}))}
+  else if(d.mo){S.mo=S.mo===d.mo?null:d.mo;S.lq=undefined;drawOffice()}
+  else if(d.ma){S.lq=undefined;setMap(d.ma,a=>[...new Set([...a,d.code])])}
+  else if(d.mr)setMap(d.mr,a=>a.filter(c=>c!==d.code));
+  else if(d.un){put(d.un,{code:null,desc:null,mby:null});S.o='match';draw()}
+  else if(d.le){const l=S.lists[d.le];$('lname').value=l.name;$('lwho').value=l.who||'';$('ltext').value=JSON.parse(l.items).join('\n');$('lname').focus()}
+  else if(d.ld){const l=S.lists[d.ld];putList(d.ld,null).then(ok=>ok&&toast('Η λίστα διαγράφηκε. Οι εγγραφές μένουν.',()=>putList(d.ld,l)))}
+  else if(d.act)activate(d.act,S.meta.sessions[d.act]);
+  else if(d.a==='who'){pick(S.me.name,S.me.loc);S.me=null;draw()}
+  else if(d.a==='notme'){fixed(null);pick('','')}
+  else if(d.lc)navigator.clipboard.writeText(linkOf(d.lc)).then(()=>toast('Αντιγράφηκε το link: '+LINKS[d.lc]),()=>toast('Κράτα πατημένο το link για αντιγραφή.'))
+  else if(d.ls)navigator.share({text:`Απογραφή Taresso, ${LINKS[d.ls]}. Το προσωπικό σου link:`,url:linkOf(d.ls)}).catch(()=>{})
+  else if(d.a==='zeros'){S.zeros=true;S.n=60;draw()}
+  else if(d.a==='more'){S.n+=100;draw()}
+  else if(d.a==='free1'){$('free').hidden=false;$('fdesc').value=$('q').value;draw();$('free').scrollIntoView({block:'center'});$('fdesc').focus()}
+  else if(d.a==='free0'){$('free').hidden=true;draw()}
+  else if(d.a==='edit0'){S.edit=null;draw()}
+  else if(d.a==='xls')exportXls();
+  else if(d.a==='imp')doImport();
+  else if(d.a==='app')fromApp();
+});
+document.addEventListener('input',ev=>{const t=ev.target;
+  if(t.id==='q'){S.n=60;S.open=null;drawCount()}else if(t.id==='oq')drawOffice();else if(t.id==='iq')S.qty=t.value;else if(t.id==='idet')S.det=t.value;
+  else if(t.dataset.mq){S.mq[t.dataset.mq]=t.value||undefined;const e=entries().find(x=>x.id===t.dataset.mq);if(e)t.nextElementSibling.innerHTML=sugs(e)}
+  else if(t.dataset.lq){S.lq=t.value||undefined;const i=S.desc.find(x=>x.c===t.dataset.lq);if(i)t.nextElementSibling.innerHTML=mapSug(i)}
+  else if(t.dataset.cm)S.imp.cm[t.dataset.cm]=t.value.trim()});
+document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='name')pick(t.value,'');else if(t.id==='file'&&t.files[0])readFile(t.files[0]);else if(t.dataset.m){S.imp.m[t.dataset.m]=+t.value;t.blur();drawMap()}});
+start();
+}
+</script>
+</body>
+</html>
