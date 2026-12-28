@@ -12,6 +12,29 @@
           ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val() || (root.child('taresso_apografi_sec/key').exists() && root.child('taresso_apografi_sec/try/'+auth.uid+'/k').val() === root.child('taresso_apografi_sec/key').val())) && !root.child('taresso_apografi/meta/locks/'+$sid).exists()"
         }
       },
+      "rec": {
+        "$sid": {
+          "$id": {
+            ".write": "auth != null && !root.child('taresso_apografi/meta/locks/'+$sid).exists() && ((!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val()) || ((!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val() || (root.child('taresso_apografi_sec/key').exists() && root.child('taresso_apografi_sec/try/'+auth.uid+'/k').val() === root.child('taresso_apografi_sec/key').val())) && data.exists() && !data.child('ts2').exists() && newData.child('ts2').isNumber()))"
+          },
+          ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val()) && !root.child('taresso_apografi/meta/locks/'+$sid).exists()"
+        }
+      },
+      "log": {
+        "$sid": {
+          "$id": {
+            ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val() || (root.child('taresso_apografi_sec/key').exists() && root.child('taresso_apografi_sec/try/'+auth.uid+'/k').val() === root.child('taresso_apografi_sec/key').val())) && !root.child('taresso_apografi/meta/locks/'+$sid).exists() && !data.exists() && newData.exists()"
+          }
+        }
+      },
+      "photo": {
+        "$sid": {
+          "$id": {
+            ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val() || (root.child('taresso_apografi_sec/key').exists() && root.child('taresso_apografi_sec/try/'+auth.uid+'/k').val() === root.child('taresso_apografi_sec/key').val())) && !root.child('taresso_apografi/meta/locks/'+$sid).exists() && newData.exists()",
+            ".validate": "newData.isString() && newData.val().length < 500000 && newData.val().beginsWith('data:image/jpeg;base64,')"
+          }
+        }
+      },
       "bal": {
         "$sid": {
           ".write": "auth != null && (!root.child('taresso_apografi_sec/pin').exists() || root.child('taresso_apografi_sec/try/'+auth.uid+'/p').val() === root.child('taresso_apografi_sec/pin').val()) && !root.child('taresso_apografi/meta/locks/'+$sid).exists()"
