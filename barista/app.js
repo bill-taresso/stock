@@ -41,7 +41,7 @@ const list_=o=>Object.entries(o||{}).map(([id,v])=>({...v,id}));
 const chunks=a=>{const o=[];for(let i=0;i<a.length;i+=1000)o.push(JSON.stringify(a.slice(i,i+1000)));return o};
 const unch=o=>Object.values(o||{}).flatMap(x=>JSON.parse(x));
 // Τα υπόλοιπα γράφονται μόνο στο full, που το διαβάζει μόνο το γραφείο
-const itemsPatch=rows=>({full:chunks(rows),items:chunks(rows.map(r=>[...r.slice(0,6),null])),'meta/iv':Date.now(),'meta/show_bal':false});
+const itemsPatch=rows=>({full:chunks(rows),items:chunks(rows.map(r=>[...r.slice(0,6),null,r[7]||0])),'meta/iv':Date.now(),'meta/show_bal':false});
 let seenAt=0;
 const OPS={
   async sync(p,k){const [me,meta]=await Promise.all([rq(k,'/users/'+k),rq(k,'/meta')]);if(!me?.active)return {err:'link'};
@@ -63,7 +63,8 @@ const OPS={
 async function rec(col,p,k,v){const a=await rq(k,'/users/'+k),path=col+'/'+p.sid+'/'+p.id;
   await wr(k,'PATCH','',{[path]:{...v,c:v.c||null,u:p.u,t:p.t,x:!!p.x,upd:NOW},...(p.b?{['photos/'+p.sid+'/'+p.id]:p.b}:{}),...(p.was?{['log/'+p.sid+'/'+hex()]:{u:a?.id,t:NOW,p:JSON.stringify({id:p.id,was:p.was}).slice(0,4900)}}:{})});return {ok:true}}
 const boxes=p=>String(p||'').split(/[,;]/).map(norm).filter(Boolean);
-function setItems(a){S.items=a.map(([c,d,k,b,pos,f,bal])=>({c,d,k,b:b||NOB,pos,bx:boxes(pos),f,bal,n:norm(c+' '+d+' '+f+' '+b)}));S.by=new Map(S.items.map(i=>[i.c,i]))}
+// Σειρά: 2 = έχει απόθεμα, 1 = έχει αγοραστεί ή κινηθεί, 0 = δεν ήρθε ποτέ. Μέσα σε κάθε ομάδα αλφαβητικά, χωρίς ένδειξη στην οθόνη
+function setItems(a){S.items=a.map(([c,d,k,b,pos,f,bal,rk])=>({rk:rk||0,c,d,k,b:b||NOB,pos,bx:boxes(pos),f,bal,n:norm(c+' '+d+' '+f+' '+b)})).sort((x,y)=>y.rk-x.rk);S.by=new Map(S.items.map(i=>[i.c,i]))}
 const live=m=>[...m.values()].filter(x=>!x.x);
 let cc=null; // ανά κωδικό: σύνολο και εγγραφές
 const counts=()=>{if(cc)return cc;cc=new Map();for(const e of live(S.E))if(e.c){const o=cc.get(e.c)||{q:0,a:[]};o.q=+(o.q+ +e.q).toFixed(3);o.a.push(e);cc.set(e.c,o)}return cc};
@@ -213,11 +214,11 @@ function mm(d,b){const t=norm(d),x=norm(d+' '+b);
   return /MYΛO|GRINDER|GINDER|MAZZER|MACAP|CEADO|EUREKA|MIGNON|ANFIM|BARATZA|QUAMAR|MYTHOS|MAHLK|FIORENZATO|DIP GRIND|1ZPRESSO|ATOM |MDJ OD|MY85|KRYO|FAUSTINO/.test(x)?'Μύλοι':'Μηχανές'}
 const G=[[/^$/,CATS[9]],[/ANTAΛΛAK|HΛEKTPOBAΛB|ANTΛIEΣ/,'Ανταλλακτικά'],[/ΓPANITOMHX/,'Γρανιτομηχανές'],[/KAΘAPIΣ/,'Καθαριστικά'],[/KOYΠ|ΦΛITZ|ΦΛYTZ/,'Κούπες / Φλιτζάνια'],[/ΠATHTHP|TAMPER/,'Πατητήρια'],[/ΦIΛTPA NEPOY/,'Φίλτρα νερού'],[/AΞEΣ|ACCESS|BREWING/,'Accessories'],[/MYΛO|GRINDER/,'Μύλοι'],[/^MHXAN/,'Μηχανές']];
 function parse(rows,cat){const hi=rows.findIndex(r=>r.some(c=>norm(c)===norm('Κωδικός'))&&r.some(c=>norm(c)===norm('Περιγραφή')));if(hi<0)throw Error('Δεν βρέθηκαν οι στήλες «Κωδικός» και «Περιγραφή».');
-  const H=rows[hi].map(norm),col=(...n)=>H.findIndex(x=>n.some(y=>x===norm(y))),C=[col('Κωδικός'),col('Περιγραφή'),col('Κατασκευαστής'),col('Συνήθης θέση αποθ.','Θέση'),col('Κωδ.εργοστασίου','Κωδικός εργοστασίου'),col('Υπολ.1','Υπόλοιπο'),col('Ομάδα')],v=(r,i)=>C[i]<0?'':String(r[C[i]]??'').trim(),out=[];S.skip=0;
+  const H=rows[hi].map(norm),col=(...n)=>H.findIndex(x=>n.some(y=>x===norm(y))),C=[col('Κωδικός'),col('Περιγραφή'),col('Κατασκευαστής'),col('Συνήθης θέση αποθ.','Θέση'),col('Κωδ.εργοστασίου','Κωδικός εργοστασίου'),col('Υπολ.1','Υπόλοιπο'),col('Ομάδα'),H.findIndex(x=>/^TEΛ.*AΓOPAΣ$/.test(x))],v=(r,i)=>C[i]<0?'':String(r[C[i]]??'').trim(),out=[];S.skip=0;
   if(C[5]<0)throw Error('Δεν βρέθηκε η στήλη «Υπολ.1».');
   for(const r of rows.slice(hi+1)){const c=v(r,0),d=v(r,1);if(!d)continue;if(!/^w\d/i.test(c)){if(/\d/.test(c))S.skip++;continue}let b=v(r,2);if(!b)b=BR.find(([x])=>x.test(norm(d)))?.[1]||'';
     const g=norm(v(r,6));let k=cat||S.by.get(c)?.k;if(!k)k=/MHXAN/.test(g)&&/MYΛO/.test(g)?mm(d,b):G.find(([x])=>x.test(g))?.[1]||CATS[10];
-    out.push([c,d,k,b,v(r,3),v(r,4),Number(C[5]<0?0:r[C[5]])||0])}
+    const q=Number(r[C[5]])||0;out.push([c,d,k,b,v(r,3),v(r,4),q,q>0?2:q<0||Number(r[C[7]])>0?1:0])}
   if(!out.length)throw Error('Δεν βρέθηκαν κωδικοί W στο αρχείο.');return out}
 async function readFile(f){toast('Διαβάζω το αρχείο…');try{await xlsx();const wb=XLSX.read(await f.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true}),a=parse(rows,$('ik').value),by={};a.forEach(r=>by[r[2]]=(by[r[2]]||0)+1);S.imp={name:f.name,rows:a,by,nopos:a.filter(r=>!r[4]&&r[6]).length,skip:S.skip};draw()}catch(e){toast(/[Α-ω]/.test(e.message)?e.message:'Το αρχείο δεν διαβάστηκε.')}}
 async function doImport(){const a=S.imp.rows;toast('Περνάνε '+a.length+' κωδικοί…');const r=await call('import',{rows:a}).catch(()=>({err:1}));if(r.err)return toast(r.err==='locked'?'Η απογραφή είναι κλειδωμένη.':'Σταμάτησε. Πάτα ξανά, δεν θα διπλασιαστεί τίποτα.');S.imp=null;await sync();draw();toast('Πέρασαν '+a.length+' κωδικοί')}
