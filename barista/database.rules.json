@@ -1,0 +1,151 @@
+{
+ "rules": {
+  "apo": {
+   ".write": "auth != null && !data.exists()",
+   "users": {
+    ".read": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true",
+    "$k": {
+     ".read": "auth != null && root.child('apo/sess/'+auth.uid).val() === $k",
+     ".write": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true && root.child('apo/sess/'+auth.uid).val() !== $k",
+     ".validate": "$k.matches(/^[0-9a-f]{32}$/) && newData.hasChildren(['id','name','active','admin'])"
+    }
+   },
+   "sess": {
+    "$uid": {
+     ".write": "auth != null && auth.uid === $uid && newData.exists()",
+     ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{32}$/) && root.child('apo/users/'+newData.val()+'/active').val() === true"
+    }
+   },
+   "names": {
+    ".read": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true",
+    ".write": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true"
+   },
+   "meta": {
+    ".read": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true",
+    ".write": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true"
+   },
+   "sessions": {
+    ".read": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true",
+    ".write": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true"
+   },
+   "items": {
+    ".read": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true",
+    ".write": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true"
+   },
+   "full": {
+    ".read": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true",
+    ".write": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true"
+   },
+   "snap": {
+    ".read": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true",
+    ".write": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true"
+   },
+   "seen": {
+    ".read": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true",
+    "$id": {
+     ".write": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && $id === root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/id').val()",
+     ".validate": "newData.val() === now"
+    }
+   },
+   "entries": {
+    "$sid": {
+     ".read": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true",
+     ".indexOn": [
+      "upd"
+     ],
+     "$id": {
+      ".write": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/sessions/'+$sid+'/title').exists() && !root.child('apo/sessions/'+$sid+'/locked').exists() && newData.exists() && ((!data.exists() && newData.child('u').val() === root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/id').val()) || (data.exists() && newData.child('u').val() === data.child('u').val() && (data.child('u').val() === root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/id').val() || root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true)))",
+      ".validate": "newData.hasChildren(['d','k','q','u','t','upd'])",
+      "c": {
+       ".validate": "newData.isString() && newData.val().length <= 60"
+      },
+      "d": {
+       ".validate": "newData.isString() && newData.val().length <= 300"
+      },
+      "k": {
+       ".validate": "newData.isString() && newData.val().length <= 60"
+      },
+      "pl": {
+       ".validate": "newData.isString() && newData.val().length <= 60"
+      },
+      "n": {
+       ".validate": "newData.isString() && newData.val().length <= 500"
+      },
+      "q": {
+       ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 1000000"
+      },
+      "u": {
+       ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "t": {
+       ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "upd": {
+       ".validate": "newData.val() === now"
+      },
+      "x": {
+       ".validate": "newData.isBoolean()"
+      },
+      "$o": {
+       ".validate": false
+      }
+     }
+    }
+   },
+   "serials": {
+    "$sid": {
+     ".read": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true",
+     ".indexOn": [
+      "upd"
+     ],
+     "$id": {
+      ".write": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/sessions/'+$sid+'/title').exists() && !root.child('apo/sessions/'+$sid+'/locked').exists() && newData.exists() && ((!data.exists() && newData.child('u').val() === root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/id').val()) || (data.exists() && newData.child('u').val() === data.child('u').val() && (data.child('u').val() === root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/id').val() || root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true)))",
+      ".validate": "newData.hasChildren(['c','u','t','upd'])",
+      "c": {
+       ".validate": "newData.isString() && newData.val().length <= 60"
+      },
+      "s": {
+       ".validate": "newData.isString() && newData.val().length <= 80"
+      },
+      "ph": {
+       ".validate": "newData.isBoolean()"
+      },
+      "u": {
+       ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "t": {
+       ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "upd": {
+       ".validate": "newData.val() === now"
+      },
+      "x": {
+       ".validate": "newData.isBoolean()"
+      },
+      "$o": {
+       ".validate": false
+      }
+     }
+    }
+   },
+   "photos": {
+    "$sid": {
+     "$id": {
+      ".read": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true",
+      ".write": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/sessions/'+$sid+'/title').exists() && !root.child('apo/sessions/'+$sid+'/locked').exists() && !data.exists()",
+      ".validate": "newData.isString() && newData.val().length < 800000 && newData.val().beginsWith('/9j/')"
+     }
+    }
+   },
+   "log": {
+    "$sid": {
+     ".read": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/admin').val() === true",
+     "$id": {
+      ".write": "auth != null && root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/active').val() === true && !data.exists() && newData.child('u').val() === root.child('apo/users/'+root.child('apo/sess/'+auth.uid).val()+'/id').val()",
+      ".validate": "newData.child('t').val() === now && newData.child('p').isString() && newData.child('p').val().length < 5000"
+     }
+    }
+   }
+  }
+ }
+}
