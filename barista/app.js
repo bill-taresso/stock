@@ -49,7 +49,7 @@ const OPS={
     const [ses,names,E,R,it,us,seen]=await Promise.all([rq(k,'/sessions/'+sid),rq(k,'/names'),rq(k,'/entries/'+sid,{},q),rq(k,'/serials/'+sid,{},q),p.iv!==meta.iv?rq(k,me.admin?'/full':'/items'):null,me.admin?rq(k,'/users'):null,me.admin?rq(k,'/seen'):null]);
     if(Date.now()-seenAt>6e4){seenAt=Date.now();wr(k,'PUT','/seen/'+me.id,NOW).catch(()=>{})}
     const entries=list_(E),serials=list_(R),now=Math.max(full?1:p.since,...entries.map(e=>e.upd),...serials.map(e=>e.upd));
-    return {now,me:{id:me.id,name:me.name,admin:!!me.admin},show_bal:!!meta.show_bal,iv:meta.iv,full,session:{id:sid,title:ses.title,locked:ses.locked||null},names:names||{},entries,serials,items:p.iv!==meta.iv?unch(it):null,
+    return {now,me:{id:me.id,name:me.name,admin:!!me.admin},show_bal:!!meta.show_bal,bc:meta.bc?JSON.parse(meta.bc):{},iv:meta.iv,full,session:{id:sid,title:ses.title,locked:ses.locked||null},names:names||{},entries,serials,items:p.iv!==meta.iv?unch(it):null,
       users:us&&Object.entries(us).map(([token,u])=>({...u,token,seen:seen?.[u.id]})).sort((a,b)=>a.id<b.id?-1:1)}},
   async photo(p,k){return {b:await rq(k,'/photos/'+S.ses.id+'/'+p.id)}},
   entry:(p,k)=>rec('entries',p,k,{c:p.c,d:p.d.slice(0,300),k:p.k,q:p.q,pl:(p.pl||'').slice(0,60),n:(p.n||'').slice(0,500)}),
@@ -60,8 +60,8 @@ const OPS={
   async user_set(p,k){const u=S.users.find(u=>u.id===p.id);await wr(k,'PATCH','/users/'+u.token,{active:p.active});return {ok:true}},
   async lock(p,k){await wr(k,'PATCH','',{['sessions/'+S.ses.id+'/locked']:p.on?NOW:null,...(p.on?{['snap/'+S.ses.id]:await rq(k,'/full')}:{})});return {ok:true}},
   // Μηδενισμός: νέα κενή απογραφή με τον ίδιο τίτλο. Η παλιά μένει κλειδωμένη στη βάση
-  async reset(p,k){const id='s'+Date.now().toString(36);await wr(k,'PATCH','',{['sessions/'+S.ses.id+'/locked']:NOW,['sessions/'+S.ses.id+'/void']:true,['sessions/'+id]:{title:S.ses.title,created:NOW},'meta/cur':id});return {ok:true}},
-  async new(p,k){if(!S.ses.locked)return {err:'open'};const id='s'+Date.now().toString(36);await wr(k,'PATCH','',{['sessions/'+id]:{title:p.title.trim().slice(0,80),created:NOW},'meta/cur':id});return {ok:true}}};
+  async reset(p,k){const id='s'+Date.now().toString(36);await wr(k,'PATCH','',{['sessions/'+S.ses.id+'/locked']:NOW,['sessions/'+S.ses.id+'/void']:true,['sessions/'+id]:{title:S.ses.title,created:NOW},'meta/cur':id,'meta/bc':JSON.stringify(Object.fromEntries(learned()))});return {ok:true}},
+  async new(p,k){if(!S.ses.locked)return {err:'open'};const id='s'+Date.now().toString(36);await wr(k,'PATCH','',{['sessions/'+id]:{title:p.title.trim().slice(0,80),created:NOW},'meta/cur':id,'meta/bc':JSON.stringify(Object.fromEntries(learned()))});return {ok:true}}};
 async function rec(col,p,k,v){const a=await rq(k,'/users/'+k),path=col+'/'+p.sid+'/'+p.id;
   await wr(k,'PATCH','',{[path]:{...v,c:v.c||null,u:p.u,t:p.t,x:!!p.x,upd:NOW},...(p.b?{['photos/'+p.sid+'/'+p.id]:p.b}:{}),...(p.was?{['log/'+p.sid+'/'+hex()]:{u:a?.id,t:NOW,p:JSON.stringify({id:p.id,was:p.was}).slice(0,4900)}}:{})});return {ok:true}}
 const boxes=p=>String(p||'').split(/[,;]/).map(norm).filter(Boolean);
@@ -91,12 +91,12 @@ async function sync(){if(syn||!K)return;syn=true;
     if(r.err){S.bad='link';S.me=null;return head(),draw()}
     const same=JSON.stringify([r.entries.map(e=>[e.id,e.q,e.x,e.pl,e.c]),r.serials.map(e=>[e.id,e.s,e.x,e.ph])])===S.sig&&!r.items&&S.me&&S.ses.locked===r.session.locked;
     S.sig=JSON.stringify([r.entries.map(e=>[e.id,e.q,e.x,e.pl,e.c]),r.serials.map(e=>[e.id,e.s,e.x,e.ph])]);
-    S.me=r.me;S.ses=r.session;S.names=r.names;S.users=r.users;S.show=r.show_bal;S.since=r.now;if(r.items){setItems(r.items);S.iv=r.iv}
+    S.me=r.me;S.ses=r.session;S.names=r.names;S.users=r.users;S.show=r.show_bal;S.bc=r.bc;S.since=r.now;if(r.items){setItems(r.items);S.iv=r.iv}
     if(r.full){S.E.clear();S.R.clear()}const pend=new Set(S.q.map(o=>o.p.id));
     for(const e of r.entries)if(!pend.has(e.id))S.E.set(e.id,e);for(const e of r.serials)if(!pend.has(e.id))S.R.set(e.id,e);
     S.q.filter(o=>o.p.sid===S.ses.id).forEach(o=>apply(o.op,o.p));cc=null;
     if(r.items)await tx('kv','readwrite',s=>s.put({k:K,iv:S.iv,raw:r.items},'i')).catch(()=>{});
-    if(!same)tx('kv','readwrite',s=>s.put({k:K,me:S.me,ses:S.ses,names:S.names,show:S.show,E:[...S.E],R:[...S.R]},'c')).catch(()=>{});
+    if(!same)tx('kv','readwrite',s=>s.put({k:K,me:S.me,ses:S.ses,names:S.names,show:S.show,bc:S.bc,E:[...S.E],R:[...S.R]},'c')).catch(()=>{});
     head();if(!same&&!/INPUT|SELECT/.test(document.activeElement?.tagName))draw()
   }catch(e){S.on=false;head();if(!S.me)draw()}finally{syn=false}}
 
@@ -113,7 +113,7 @@ function itemRow(i,box){const o=counts().get(i.c),q=o&&(box?o.a.filter(e=>norm(e
 const more=(a,f)=>`<div class="li">${a.slice(0,S.max).map(f).join('')}</div>${a.length>S.max?`<button data-a="more" style="width:100%;margin-top:10px">Δείξε κι άλλα (${a.length-S.max})</button>`:''}`;
 const search=(q,a)=>{const w=norm(q).split(' ').filter(Boolean);const o=a.filter(i=>w.every(x=>i.n.includes(x)));if(o.length)return o;const k=sq(q);return k.length>=4?a.filter(i=>i.sq.includes(k)):[]};
 const near=(q,a)=>{const k=sq(q);for(let n=k.length-1;n>=5;n--){const o=a.filter(i=>i.sq.startsWith(k.slice(0,n)));if(o.length)return o.slice(0,8)}return []};
-const none=(q,box)=>{const a=near(q,S.items);return '<p style="margin-bottom:10px"><b>Δεν βρέθηκε.</b> Μη σταματάς: πάτα «Φωτογραφία ετικέτας» και συνέχισε.</p>'+(a.length?`<h3>Μήπως είναι κάποιο από αυτά;</h3><div class="li">${a.map(i=>itemRow(i,box)).join('')}</div>`:'')};
+const none=(q,box)=>{const a=near(q,S.items);return '<p style="margin-bottom:10px"><b>Δεν βρέθηκε.</b> Μη σταματάς: σκάναρε το barcode ή πάτα «Φωτογραφία» και συνέχισε.</p>'+(a.length?`<h3>Μήπως είναι κάποιο από αυτά;</h3><div class="li">${a.map(i=>itemRow(i,box)).join('')}</div>`:'')};
 // Τυφλή απογραφή: στην καταμέτρηση δεν φαίνεται πουθενά τι περιμένει το SoftOne, ούτε στον διαχειριστή
 const done=a=>{const c=counts();let d=0;for(const i of a)if(c.has(i.c))d++;return d?`<span class="q ok">✓ ${num(d)} ${d===1?'μετρημένο':'μετρημένα'}</span>`:''};
 function groups(){const m=new Map(),a=S.items.filter(i=>i.k===S.cat);
@@ -129,7 +129,7 @@ function draw(){const m=$('m');head();$('fab').hidden=true;
   if(!S.me)return m.innerHTML=`<p class="mut">${S.on?'Φορτώνει…':'Γίνεται σύνδεση. Αν αργεί, έλεγξε το σήμα.'}</p>`;
   $('fab').hidden=S.tab!=='count'||!!S.ses.locked;
   m.innerHTML=S.tab==='mine'?mine():S.tab==='office'&&S.me.admin?office():count();
-  if(S.tab==='count')list()}
+  if(S.tab==='count')list();else if(S.tab==='office'&&S.o==='lab')labList()}
 function count(){
   if(!S.cat)return `<input id="f" type="search" placeholder="Κωδικός, εργοστασιακός ή περιγραφή" aria-label="Αναζήτηση είδους" value="${h(S.find)}" autocomplete="off"><div id="ls" style="margin-top:14px"></div><button data-a="free" style="width:100%;margin-top:14px">Δεν το βρίσκω στη λίστα</button>`;
   const back=`<div class="row"><button data-a="back">‹ Πίσω</button><h2 style="flex:1">${h(S.grp?(S.mode==='box'?'Κουτί '+S.grp:S.grp):S.cat)}</h2></div>`;
@@ -161,9 +161,9 @@ const dupMsg=x=>`Αυτό το serial υπάρχει ήδη: ${serName(x.c)}, ${
 function snCheck(t){const x=dup(t.dataset.sn,t.value),w=t.closest('.sn').nextElementSibling;D.dups.delete(t.dataset.sn);if(x)D.dups.set(t.dataset.sn,t.value);if(w){w.hidden=!x;w.textContent=x?dupMsg(x):''}return x}
 function serials(){const c=sk(),a=live(S.R).filter(r=>r.c===c);
   return `<div class="card"><h2 style="font-size:17px">Serial numbers${a.length?` (${a.length})`:''}</h2>${a.map(r=>{const mine=r.u===S.me.id||S.me.admin;return `<div class="sn"><button type="button" class="im" data-ph="${r.id}" ${r.ph?'':'disabled'} aria-label="Φωτογραφία">${th.has(r.id)?`<img src="${th.get(r.id)}" alt="">`:r.ph?'Δες':'–'}</button><input data-sn="${r.id}" value="${h(D.dups.get(r.id)??r.s)}" placeholder="Γράψε το serial" aria-label="Serial number" autocomplete="off" autocapitalize="characters" ${mine?'':'readonly'}>${mine?`<button type="button" class="d" data-sx="${r.id}" aria-label="Διαγραφή serial">✕</button>`:''}</div><p class="red" role="alert" style="font-weight:600;margin-top:6px" ${D.dups.has(r.id)?'':'hidden'}>${D.dups.has(r.id)?h(dupMsg(dup(r.id,D.dups.get(r.id))||r)):''}</p>`}).join('')}
-  <div class="g2" style="margin-top:12px"><button type="button" data-a="cam">Φωτογραφία serial</button><button type="button" data-a="snt">Γράψε serial</button></div></div>`}
+  <div class="g2" style="margin-top:12px"><button type="button" data-a="cam">Φωτογραφία serial</button><button type="button" data-a="snt">Γράψε serial</button></div><button type="button" data-a="sns" style="width:100%;margin-top:10px">Σκάναρε serial</button></div>`}
 function paint(){const {i,e}=D,ed=!!e,free=!i,ex=i&&!ed?counts().get(i.c):null,who=x=>h(S.names[x.u]||'');
-  $('dl').innerHTML=`<form id="fe" class="st"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1"><h2>${h(i?i.d:ed?e.d:'Είδος που δεν είναι στη λίστα')}</h2>${i?`<p class="mut">${h([i.c,i.f&&'εργοστ. '+i.f,i.b,i.pos&&'θέση '+i.pos].filter(Boolean).join(' · '))}</p>${bal(i)?`<p>${bal(i)}</p>`:''}`:''}</div><button type="button" data-a="x" aria-label="Κλείσιμο">✕</button></div>
+  $('dl').innerHTML=`<form id="fe" class="st"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1"><h2>${h(i?i.d:ed?e.d:'Είδος που δεν είναι στη λίστα')}</h2>${i?`<p class="mut">${h([i.c,i.f&&'εργοστ. '+i.f,i.b,i.pos&&'θέση '+i.pos].filter(Boolean).join(' · '))}</p>${bal(i)?`<p>${bal(i)}</p>`:''}`:''}${D.scan&&D.scan.by==='learned'?'<button type="button" class="t" data-a="notit">Δεν είναι αυτό το είδος</button>':''}</div><button type="button" data-a="x" aria-label="Κλείσιμο">✕</button></div>
   ${ex?`<div class="card"><b>Έχει ήδη μετρηθεί: ${num(ex.q)}</b>${ex.a.map(x=>`<div class="row" style="justify-content:space-between"><span class="mut">${who(x)}: ${num(x.q)}${x.pl?' · θέση '+h(x.pl):''} · ${when(x.t)}</span>${x.u===S.me.id||S.me.admin?`<span style="flex:none"><button type="button" class="t" data-en="${x.id}">Διόρθωση</button> <button type="button" class="t d" data-ex="${x.id}">Διαγραφή</button></span>`:''}</div>`).join('')}<p class="mut" style="margin-top:6px">Ό,τι γράψεις παρακάτω προστίθεται σε αυτά.</p></div>`:''}
   ${free&&!ed?`<div><label for="ed">Περιγραφή</label><input id="ed" required value="${h(D.d||'')}" autocomplete="off" placeholder="Τι γράφει πάνω, κωδικοί, μάρκα"></div>${S.cat?'':`<div><label for="ec">Κατηγορία</label><select id="ec" required><option value="">Διάλεξε</option>${CATS.filter(c=>c!==CATS[9]).map(c=>`<option ${c===D.cat?'selected':''}>${h(c)}</option>`).join('')}</select></div>`}`:''}
   <div><label for="eq">Τεμάχια</label><div class="step"><button type="button" data-s="-1" aria-label="Μείον">−</button><input id="eq" inputmode="decimal" autocomplete="off" required value="${h(D.qty)}"><button type="button" data-s="1" aria-label="Συν">+</button></div></div>
@@ -179,7 +179,7 @@ async function save(){keep();
   const sn=[...document.querySelectorAll('#dl [data-sn]:not([readonly])')].filter(t=>D.fresh.has(t.dataset.sn)||t.value.trim()!==(S.R.get(t.dataset.sn)?.s||'')),bad=sn.find(t=>snCheck(t));if(bad){bad.closest('.sn').scrollIntoView({block:'center'});return toast('Δεν καταχωρίστηκε. Αυτό το serial υπάρχει ήδη.')}
   const no=sn.find(t=>!t.value.trim());if(no&&!D.nosn){D.nosn=1;no.focus();return toast('Γράψε το νούμερο του serial, για να πιάνονται τα διπλά. Αν δεν διαβάζεται, πάτα ξανά Καταχώριση.')}
   const q=qv(D.qty);if(q==null){toast('Γράψε τα τεμάχια με αριθμό. Αν δεν υπάρχει κανένα, γράψε 0.');return $('eq').focus()}
-  const {e,i}=D,p={id:e?e.id:D.fid||uuid(),c:e?e.c:i?.c||null,d:e?e.d:i?i.d:pre()+D.d.trim(),k:e?e.k:i?i.k:D.cat,q,pl:norm(D.pl),n:D.n.trim()};
+  const {e,i}=D,p={id:e?e.id:D.fid||uuid(),c:e?e.c:i?.c||null,d:e?e.d:i?i.d:pre()+D.d.trim(),k:e?e.k:i?i.k:D.cat,q,pl:norm(D.pl),n:[D.n.trim(),D.bc&&'Barcode: '+D.bc].filter(Boolean).join(' · ')};
   if(await put('entry',p)){D.saved=1;$('dlg').close();if(S.find&&(!S.cat||S.grp))S.find='';draw();toast(`Καταχωρίστηκε: ${num(q)} τμχ`)}}
 
 /* ---------- Φωτογραφίες ---------- */
@@ -189,7 +189,7 @@ async function shrink(f){const u=URL.createObjectURL(f);try{const im=new Image()
 // Σβήνει μια μέτρηση. Αν δεν μένει άλλη για το είδος, φεύγουν και τα serial της, για να μπορεί να ξαναμετρηθεί
 async function delEntry(e){if(!e||!await put('entry',{id:e.id,c:e.c,d:e.d,k:e.k,q:e.q,pl:e.pl,n:e.n,x:true}))return false;const key=e.c||'#'+e.id,own=S.R.get(e.id);if(own&&!own.x)await put('serial',{id:own.id,c:own.c,s:own.s,x:true});
   if(!e.c||!live(S.E).some(x=>x.c===e.c))for(const r of live(S.R).filter(r=>r.c===key&&(r.u===S.me.id||S.me.admin)))await put('serial',{id:r.id,c:r.c,s:r.s,x:true});return true}
-async function addSer(b,url){keep();const id=uuid();if(!await put('serial',{id,c:sk(),s:'',...(b?{b}:{})}))return;if(url)th.set(id,url);D.fresh.add(id);
+async function addSer(b,url,val){keep();const id=uuid(),two=val&&dup(id,val);if(two)D.dups.set(id,val);if(!await put('serial',{id,c:sk(),s:val&&!two?val.slice(0,80):'',...(b?{b}:{})}))return;if(url)th.set(id,url);D.fresh.add(id);
   D.ns=(D.ns||0)+1;if(!D.e&&(D.qty===''||D.qty===String(D.ns-1)))D.qty=String(D.ns);paint();document.querySelector(`[data-sn="${id}"]`)?.focus()}
 async function photo(id){let u=th.get(id);if(!u){const o=S.q.find(o=>o.p.id===id&&o.p.b);if(o)u='data:image/jpeg;base64,'+o.p.b;else try{const r=await call('photo',{id});if(r.b)u='data:image/jpeg;base64,'+r.b}catch{}}
   if(!u)return toast('Η φωτογραφία δεν φορτώθηκε. Δοκίμασε ξανά με σήμα.');th.set(id,u);$('big').firstChild.src=u;$('big').showModal()}
@@ -226,7 +226,7 @@ const WH=[['','Όλοι οι χώροι'],['0','Κόρινθος'],['0,2','Κό�
 const exp=i=>S.wh&&i.wh?+S.wh.split(',').reduce((a,j)=>a+(+i.wh[j]||0),0).toFixed(3):S.wh?0:i.bal;
 const whTxt=i=>i.wh?['Κόρινθος','Αθήνα','Service','Πωλητές'].map((n,j)=>i.wh[j]?n+' '+num(i.wh[j]):'').filter(Boolean).join(', '):'';
 function diffs(){const c=counts();return S.items.filter(i=>!S.fc||i.k===S.fc).map(i=>{const o=c.get(i.c);return {i,o,q:o?o.q:null,bal:exp(i),df:o?+(o.q-exp(i)).toFixed(3):null}})}
-function office(){const t=seg([['prog','Πρόοδος'],['diff','Διαφορές'],['ser','Serial'],['links','Links'],['set','Ρυθμίσεις']],S.o,'data-o');return t+({prog:oProg,diff:oDiff,ser:oSer,links:oLinks,set:oSet})[S.o]()}
+function office(){const t=seg([['prog','Πρόοδος'],['diff','Διαφορές'],['ser','Serial'],['lab','Ετικέτες'],['links','Links'],['set','Ρυθμίσεις']],S.o,'data-o');return t+({prog:oProg,diff:oDiff,ser:oSer,lab:oLab,links:oLinks,set:oSet})[S.o]()}
 function oProg(){const c=counts(),E=live(S.E);if(!S.items.length)return '<div class="card st"><h2>Δεν υπάρχουν κωδικοί</h2><p>Πέρασε πρώτα το Excel του SoftOne από τις Ρυθμίσεις.</p><button class="p" data-o="set">Άνοιγμα ρυθμίσεων</button></div>';
   return `<h3>Είδη με υπόλοιπο που έχουν μετρηθεί</h3><div class="li">${CATS.map(k=>{const a=S.items.filter(i=>i.k===k&&exp(i)>0),d=a.filter(i=>c.has(i.c)).length;return S.items.some(i=>i.k===k)?`<div class="r"><span style="flex:1"><b>${h(k)}</b><span class="pb" style="display:block"><i style="width:${a.length?d/a.length*100:0}%"></i></span></span><span class="q">${d} από ${a.length}</span></div>`:''}).join('')}</div>
   <h3>Υπάλληλοι</h3><div class="li">${(S.users||[]).filter(u=>u.active).map(u=>{const a=E.filter(e=>e.u===u.id);return `<div class="r"><span><b>${h(u.name)}</b><span class="mut">${u.seen?'Τελευταία σύνδεση '+when(u.seen):'Δεν έχει ανοίξει το link'}</span></span><span class="q">${a.length} εγγραφές</span></div>`}).join('')}</div>`}
@@ -269,6 +269,7 @@ async function excel(){try{await xlsx()}catch{return toast('Χρειάζεται
   add('Δεν μετρήθηκαν',['Κωδικός','Περιγραφή','Κατηγορία','Κατασκευαστής','Θέση','SoftOne','Κόρινθος','Αθήνα','Service','Αυτ. πωλητές'],all.filter(x=>!x.o&&exp(x.i)).map(({i})=>[i.c,i.d,i.k,i.b,i.pos,exp(i),...(i.wh||['','','',''])]));
   add('Χωρίς αντιστοίχιση',['Περιγραφή','Τι γράφει η ετικέτα / σχόλιο','Serial','Κατηγορία','Τεμάχια','Θέση','Φωτογραφία','Υπάλληλος','Ώρα'],live(S.E).filter(e=>!e.c).map(e=>[e.d,e.n,serOf(e).map(r=>r.s).filter(Boolean).join(', '),e.k,+e.q,e.pl,serOf(e).some(r=>r.ph)?'Ναι':'Όχι',who(e.u),when(e.t)]));
   add('Serial numbers',['Κωδικός','Περιγραφή','Κατασκευαστής','Serial number','Φωτογραφία','Υπάλληλος','Ώρα'],R.map(r=>[r.c[0]==='#'?'ΧΩΡΙΣ ΚΩΔΙΚΟ':r.c,serName(r.c),S.by.get(r.c)?.b||'',r.s,r.ph?'Ναι':'Όχι',who(r.u),when(r.t)]));
+  add('Barcode',['Barcode','Κωδικός','Περιγραφή','Κωδ. εργοστασίου'],[...learned()].map(([b,c])=>[b,c,S.by.get(c)?.d||'',S.by.get(c)?.f||'']));
   add('Αναλυτικά',['Κωδικός','Περιγραφή','Κατηγορία','Τεμάχια','Θέση','Σχόλιο','Υπάλληλος','Ώρα'],live(S.E).sort((x,y)=>x.t<y.t?-1:1).map(e=>[e.c||'ΧΩΡΙΣ ΚΩΔΙΚΟ',e.d,e.k,+e.q,e.pl,e.n,who(e.u),when(e.t)]));
   XLSX.writeFile(wb,'Απογραφή barista '+S.ses.title.replace(/[^\p{L}\p{N} ]+/gu,'-')+'.xlsx')}
 
@@ -295,5 +296,5 @@ document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.sn){c
   else if(t.id==='lab'&&t.files[0])snap(t.files[0]);else if(t.id==='if'&&t.files[0])readFile(t.files[0]);else if(t.dataset.c==='fc'){S.fc=t.value;draw()}else if(t.dataset.c==='wh'){S.wh=t.value;lset('bapo_wh',t.value);draw()}});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='fe')save();else if(e.target.id==='fu')adm('user_add',{name:$('un').value,admin:$('ua').checked},'Έτοιμο το link');else if(e.target.id==='fs')adm('new',{title:$('st').value},'Ξεκίνησε νέα απογραφή')});
 addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
-(async()=>{try{S.q=(await tx('q','readonly',s=>s.getAll()))||[];const c=await tx('kv','readonly',s=>s.get('c'));if(c&&c.k===K){Object.assign(S,{me:c.me,ses:c.ses,names:c.names,show:c.show,E:new Map(c.E),R:new Map(c.R)});const it=await tx('kv','readonly',s=>s.get('i'));if(it&&it.k===K){setItems(it.raw);S.iv=it.iv}S.q.filter(o=>o.p.sid===S.ses.id).forEach(o=>apply(o.op,o.p))}}catch{}
+(async()=>{try{S.q=(await tx('q','readonly',s=>s.getAll()))||[];const c=await tx('kv','readonly',s=>s.get('c'));if(c&&c.k===K){Object.assign(S,{me:c.me,ses:c.ses,names:c.names,show:c.show,bc:c.bc,E:new Map(c.E),R:new Map(c.R)});const it=await tx('kv','readonly',s=>s.get('i'));if(it&&it.k===K){setItems(it.raw);S.iv=it.iv}S.q.filter(o=>o.p.sid===S.ses.id).forEach(o=>apply(o.op,o.p))}}catch{}
   draw();if(K){await sync();setInterval(()=>{if(!document.hidden)sync()},20000)}})();
