@@ -304,13 +304,14 @@ async function enterPin(p){if(!uid||!S.on)return toast('Χρειάζεται σ�
   try{await claim({p});await office();if(S.off){$('pin').value='';S.acc=null;subscribe()}else toast('Λάθος PIN.')}catch(e){toast('Δεν έγινε έλεγχος. Δοκίμασε ξανά σε λίγο.')}$('pb').disabled=false;draw()}
 /* ---------- Ολοκλήρωση κομματιού: στέλνει Excel στο γραφείο. Δεν αλλάζει και δεν κλειδώνει καμία εγγραφή. ---------- */
 const MAIL='https://script.google.com/macros/s/AKfycbwM0wIzUHSizLF0Weo0bEQYuzMhizu4IcsdlM3OWVaUsLO7c_2s6gU_fQyUz7eP9Gz0mg/exec';
-const mq=()=>ls.get('mq',[]),setMq=a=>ls.set('mq',a.slice(-40)),myE=()=>entries().filter(e=>e.by===S.me.name&&(e.loc||'')===(S.me.loc||''));
+const mq=()=>ls.get('mq',[]),setMq=a=>ls.set('mq',a.slice(-40)),myE=()=>entries().filter(e=>e.by===S.me.name&&inLoc(e,S.me.loc||''));
+const inLoc=(e,l)=>l===ALL||(e.loc||'')===l;
 const catOf=e=>byCode.get(e.code)?.k||e.cat||'Χωρίς κατηγορία',lastPart=()=>Math.max(0,...mq().filter(m=>m.by===S.me.name&&m.loc===S.me.loc).map(m=>m.to));
 const inPart=(e,m)=>m.v==='all'||(m.v==='new'?e.ts>m.from&&e.ts<=m.to:catOf(e)===m.v.slice(4));
 function partOpts(){const E=myE(),f=lastPart(),n=E.filter(e=>e.ts>f).length,c={};E.forEach(e=>{const k=catOf(e);c[k]=(c[k]||0)+1});
   return [...(f&&n?[['new',`Ό,τι μέτρησα από την τελευταία αποστολή (${n})`]]:[]),['all',`Όλα όσα μέτρησα ως τώρα (${E.length})`],...Object.keys(c).sort((a,b)=>a.localeCompare(b,'el')).map(k=>['cat:'+k,`${k} (${c[k]})`])]}
-function drawPart(){if(!MAIL||S.me.loc===ALL)return'';const E=myE(),o=partOpts(),Q=mq().filter(m=>m.by===S.me.name).slice(-4).reverse();if(!o.some(x=>x[0]===S.pv))S.pv=o[0][0];
-  return `<div class="stack" style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px"><h2>Τελείωσες ένα κομμάτι;</h2>${E.length?`<p class="mut">Πάει Excel στο γραφείο. Μπορείς να συνεχίσεις και να διορθώσεις κανονικά.</p><select id="pv" aria-label="Τι ολοκλήρωσες">${o.map(([v,t])=>`<option value="${h(v)}"${v===S.pv?' selected':''}>${h(t)}</option>`).join('')}</select><button data-a="part" style="width:100%">Ολοκλήρωση και αποστολή</button>`:'<p class="mut">Μόλις μετρήσεις κάτι, θα μπορείς να το στείλεις από εδώ.</p>'}
+function drawPart(){if(!MAIL)return'';const E=myE(),o=partOpts(),Q=mq().filter(m=>m.by===S.me.name).slice(-4).reverse();if(!o.some(x=>x[0]===S.pv))S.pv=o[0][0];
+  return `<div class="stack" style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px"><h2>Τελείωσες ένα κομμάτι;</h2>${E.length?`<p class="mut">Πάει Excel στο γραφείο. Μπορείς να συνεχίσεις και να διορθώσεις κανονικά.</p><select id="pv" aria-label="Τι ολοκλήρωσες">${o.map(([v,t])=>`<option value="${h(v)}"${v===S.pv?' selected':''}>${h(t)}</option>`).join('')}</select><button class="p" data-a="part" style="width:100%">Ολοκλήρωση και αποστολή Excel με email</button>`:'<p class="mut">Μόλις μετρήσεις κάτι, θα μπορείς να το στείλεις από εδώ.</p>'}
     ${Q.map(m=>`<p class="mut">${h(m.t)}: ${m.ok?'<b class="done" style="display:inline">στάλθηκε</b> '+time(m.ok):'περιμένει αποστολή'}</p>`).join('')}</div>`}
 function addPart(v,t){const to=Date.now(),m={id:nid(),v,t,by:S.me.name,loc:S.me.loc,sid:S.meta.sid,from:v==='new'?lastPart():0,to};setMq([...mq(),m]);sendParts();draw();return m}
 let mBusy=false;
@@ -319,14 +320,14 @@ async function sendParts(){if(!MAIL||mBusy||!S.on||!S.ready||!S.key)return;const
     if(r.ok){ok=true;setMq(mq().map(x=>x.id===m.id?{...x,ok:Date.now()}:x));if(S.tab==='mine'){refresh();toast('Το Excel στάλθηκε στο γραφείο.')}}}catch{}
   mBusy=false;if(ok)sendParts()}
 setInterval(sendParts,45000);
-async function partXls(m){const X=await xl(),A=entries(),E=A.filter(e=>e.by===m.by&&(e.loc||'')===m.loc&&inPart(e,m)).sort((a,b)=>a.ts-b.ts),wb=X.utils.book_new(),g=new Map();
+async function partXls(m){const X=await xl(),A=entries(),E=A.filter(e=>e.by===m.by&&inLoc(e,m.loc)&&inPart(e,m)).sort((a,b)=>a.ts-b.ts),wb=X.utils.book_new(),g=new Map();
   const add=(n,rows,w)=>{const s=X.utils.aoa_to_sheet(rows);s['!cols']=w.map(wch=>({wch}));s['!autofilter']={ref:s['!ref']};X.utils.book_append_sheet(wb,s,n)};
-  for(const e of E.filter(e=>e.code)){const k=e.code+'|'+e.unit,i=byCode.get(e.code),x=g.get(k)||{c:e.code,d:i?.d||e.desc,k:catOf(e),u:e.unit,q:0,all:r3(A.filter(y=>y.code===e.code&&y.unit===e.unit&&(y.loc||'')===m.loc).reduce((a,y)=>a+y.qty,0)),b:i&&i.u===e.unit&&hasL(m.loc)?lb(i,m.loc):null};x.q=r3(x.q+e.qty);g.set(k,x)}
-  add('Μέτρηση',[['Κωδικός SoftOne','Περιγραφή SoftOne','Κατηγορία','Μονάδα','Μέτρησε','Σύνολο χώρου (όλοι)','Υπόλοιπο SoftOne στον χώρο','Διαφορά χώρου'],...[...g.values()].sort((a,b)=>a.k.localeCompare(b.k,'el')||a.c.localeCompare(b.c,'el',{numeric:true})).map(x=>[x.c,x.d,x.k,x.u,x.q,x.all,x.b,x.b===null?null:r3(x.all-x.b)])],[18,48,24,10,12,20,26,16]);
-  const U=E.filter(e=>!e.code);if(U.length)add('Χωρίς κωδικό',[['Περιγραφή','Κατηγορία','Μονάδα','Ποσότητα','Ώρα'],...U.map(e=>[e.note,catOf(e),e.unit,e.qty,time(e.ts)])],[52,24,10,12,16]);
+  for(const e of E.filter(e=>e.code)){const l=e.loc||'',k=e.code+'|'+e.unit+'|'+l,i=byCode.get(e.code),x=g.get(k)||{l,c:e.code,d:i?.d||e.desc,k:catOf(e),u:e.unit,q:0,all:r3(A.filter(y=>y.code===e.code&&y.unit===e.unit&&(y.loc||'')===l).reduce((a,y)=>a+y.qty,0)),b:i&&i.u===e.unit&&hasL(l)?lb(i,l):null};x.q=r3(x.q+e.qty);g.set(k,x)}
+  add('Μέτρηση',[['Κωδικός SoftOne','Περιγραφή SoftOne','Κατηγορία','Μονάδα','Μέτρησε','Σύνολο χώρου (όλοι)','Υπόλοιπο SoftOne στον χώρο','Διαφορά χώρου','Χώρος'],...[...g.values()].sort((a,b)=>a.k.localeCompare(b.k,'el')||a.c.localeCompare(b.c,'el',{numeric:true})).map(x=>[x.c,x.d,x.k,x.u,x.q,x.all,x.b,x.b===null?null:r3(x.all-x.b),x.l])],[18,48,24,10,12,20,26,16,22]);
+  const U=E.filter(e=>!e.code);if(U.length)add('Χωρίς κωδικό',[['Περιγραφή','Κατηγορία','Μονάδα','Ποσότητα','Ώρα','Χώρος'],...U.map(e=>[e.note,catOf(e),e.unit,e.qty,time(e.ts),e.loc||''])],[52,24,10,12,16,22]);
   add('Αναλυτικά',[['Ώρα','Κωδικός SoftOne','Περιγραφή','Μονάδα','Ποσότητα','Σχόλιο'],...E.map(e=>[time(e.ts),e.code||'',e.code?e.desc:e.note,e.unit,e.qty,e.code?e.note||'':''])],[16,18,48,10,12,44]);
   return{n:E.length,un:U.length,file:`${S.meta.title} ${m.by} ${m.loc} ${m.t}`.replace(/\(\d+\)/g,'').replace(/[^\p{L}\p{N} ._-]+/gu,'-').trim().slice(0,150)+'.xlsx',b:X.write(wb,{type:'base64',bookType:'xlsx',compression:true})}}
-function drawFin(){const at=S.me.loc!==ALL&&doneAt(S.me.name,S.me.loc);$('fin').hidden=S.me.loc===ALL||!!locked()&&!at;
+function drawFin(){const at=S.me.loc!==ALL&&doneAt(S.me.name,S.me.loc);$('fin').hidden=!!locked()&&!at;if(S.me.loc===ALL)return $('fin').innerHTML=locked()?'':drawPart();
   $('fin').innerHTML=at?`<b class="done">Τελείωσες: ${h(S.me.loc)}</b><p class="mut">Το δήλωσες ${time(at)}. Αν προσθέσεις εγγραφή, δήλωσέ το ξανά.</p>${locked()?'':'<button data-a="undone">Δεν τελείωσα ακόμα</button>'}`:`<p>Μέτρησες όλα όσα έχεις στον χώρο <b>${h(S.me.loc)}</b>;</p><button class="p" data-a="done" style="width:100%">Τελείωσα</button>`;if(!locked())$('fin').innerHTML+=drawPart()}
 function progress(){const E=entries(),D=dones(),R=[],names=new Set([...Object.values(PEOPLE).flat(),...E.map(e=>e.by),...D.map(d=>ALIAS[d.by]||d.by)]);
   for(const n of names){const g=groupOf(n),L=new Set([...E.filter(e=>e.by===n).map(e=>e.loc||''),...D.filter(d=>(ALIAS[d.by]||d.by)===n).map(d=>d.loc)]);
