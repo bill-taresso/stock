@@ -178,7 +178,7 @@ async function start(){
   try{const b='https://www.gstatic.com/firebasejs/9.23.0/firebase-';await load(b+'app-compat.js');await load(b+'auth-compat.js');await load(b+'database-compat.js')}catch(e){return fail(e)}
   firebase.initializeApp({apiKey:'AIzaSyAK2y0OOV2Q8LFYs8okBLLobKX8nSGs3Eg',authDomain:'coral-network-853f6.firebaseapp.com',databaseURL:'https://coral-network-853f6-default-rtdb.europe-west1.firebasedatabase.app',projectId:'coral-network-853f6'});
   const fdb=firebase.database();RT=fdb.ref('taresso_apografi_sec');
-  fdb.ref('.info/connected').on('value',s=>{S.on=!!s.val();refresh()});
+  fdb.ref('.info/connected').on('value',s=>{S.on=!!s.val();refresh();setTimeout(sendParts,1500)});
   RT.child('set').on('value',s=>{const was=S.pinSet;S.pinSet=!!s.val();ls.set('pinSet',S.pinSet);if(DB&&was===false&&S.pinSet)subscribe();else refresh()},()=>{});
   await signIn();DB=fdb.ref('taresso_apografi');subscribe();
 }
@@ -276,7 +276,7 @@ const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 /* ---------- Εμφάνιση ---------- */
 let dirty=false,tt;
 const asking=()=>[...document.querySelectorAll('.chk')].some(x=>x.offsetParent);
-function refresh(){const a=document.activeElement;if(asking()||a&&a.closest('#rec,#items,#match,#all,#mine,#map,#maps')&&/INPUT|SELECT/.test(a.tagName)){dirty=true;return head()}draw()}
+function refresh(){const a=document.activeElement;if(asking()||a&&a.closest('#fin,#rec,#items,#match,#all,#mine,#map,#maps')&&/INPUT|SELECT/.test(a.tagName)){dirty=true;return head()}draw()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty&&!asking()){dirty=false;refresh()}},500));
 function toast(m,undo){const t=$('toast'),b=t.lastElementChild;t.firstElementChild.textContent=m;b.hidden=!undo;b.onclick=()=>{undo();t.hidden=true};t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?6000:3000)}
 function head(){const n=Object.keys(S.out).filter(k=>!k.startsWith('log:')).length,mr=myRecs().length,u=entries().filter(e=>!e.code).length;
@@ -302,8 +302,32 @@ async function savePin(p){if(!/^\S{6,}$/.test(p))return toast('Βάλε τουλ
   const first=!S.pinSet;try{if(first)await claim({p});await RT.update({pin:p,key:S.off&&S.pinSet&&S.key||newKey(),set:true});if(!first)await claim({p});await office();S.pinSet=true;draw();toast('Το PIN αποθηκεύτηκε.')}catch(e){toast(denied(e)?'Το PIN δεν άλλαξε. Μπες ξανά με το τωρινό PIN.':'Δεν αποθηκεύτηκε. Δοκίμασε ξανά.');office()}}
 async function enterPin(p){if(!uid||!S.on)return toast('Χρειάζεται σύνδεση.');$('pb').disabled=true;$('pb').textContent='Έλεγχος…';
   try{await claim({p});await office();if(S.off){$('pin').value='';S.acc=null;subscribe()}else toast('Λάθος PIN.')}catch(e){toast('Δεν έγινε έλεγχος. Δοκίμασε ξανά σε λίγο.')}$('pb').disabled=false;draw()}
+/* ---------- Ολοκλήρωση κομματιού: στέλνει Excel στο γραφείο. Δεν αλλάζει και δεν κλειδώνει καμία εγγραφή. ---------- */
+const MAIL='https://script.google.com/macros/s/AKfycbwM0wIzUHSizLF0Weo0bEQYuzMhizu4IcsdlM3OWVaUsLO7c_2s6gU_fQyUz7eP9Gz0mg/exec';
+const mq=()=>ls.get('mq',[]),setMq=a=>ls.set('mq',a.slice(-40)),myE=()=>entries().filter(e=>e.by===S.me.name&&(e.loc||'')===(S.me.loc||''));
+const catOf=e=>byCode.get(e.code)?.k||e.cat||'Χωρίς κατηγορία',lastPart=()=>Math.max(0,...mq().filter(m=>m.by===S.me.name&&m.loc===S.me.loc).map(m=>m.to));
+const inPart=(e,m)=>m.v==='all'||(m.v==='new'?e.ts>m.from&&e.ts<=m.to:catOf(e)===m.v.slice(4));
+function partOpts(){const E=myE(),f=lastPart(),n=E.filter(e=>e.ts>f).length,c={};E.forEach(e=>{const k=catOf(e);c[k]=(c[k]||0)+1});
+  return [...(f&&n?[['new',`Ό,τι μέτρησα από την τελευταία αποστολή (${n})`]]:[]),['all',`Όλα όσα μέτρησα ως τώρα (${E.length})`],...Object.keys(c).sort((a,b)=>a.localeCompare(b,'el')).map(k=>['cat:'+k,`${k} (${c[k]})`])]}
+function drawPart(){if(!MAIL||S.me.loc===ALL)return'';const E=myE(),o=partOpts(),Q=mq().filter(m=>m.by===S.me.name).slice(-4).reverse();if(!o.some(x=>x[0]===S.pv))S.pv=o[0][0];
+  return `<div class="stack" style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px"><h2>Τελείωσες ένα κομμάτι;</h2>${E.length?`<p class="mut">Πάει Excel στο γραφείο. Μπορείς να συνεχίσεις και να διορθώσεις κανονικά.</p><select id="pv" aria-label="Τι ολοκλήρωσες">${o.map(([v,t])=>`<option value="${h(v)}"${v===S.pv?' selected':''}>${h(t)}</option>`).join('')}</select><button data-a="part" style="width:100%">Ολοκλήρωση και αποστολή</button>`:'<p class="mut">Μόλις μετρήσεις κάτι, θα μπορείς να το στείλεις από εδώ.</p>'}
+    ${Q.map(m=>`<p class="mut">${h(m.t)}: ${m.ok?'<b class="done" style="display:inline">στάλθηκε</b> '+time(m.ok):'περιμένει αποστολή'}</p>`).join('')}</div>`}
+function addPart(v,t){const to=Date.now(),m={id:nid(),v,t,by:S.me.name,loc:S.me.loc,sid:S.meta.sid,from:v==='new'?lastPart():0,to};setMq([...mq(),m]);sendParts();draw();return m}
+let mBusy=false;
+async function sendParts(){if(!MAIL||mBusy||!S.on||!S.ready||!S.key)return;const m=mq().find(m=>!m.ok&&m.sid===S.meta.sid);if(!m)return;mBusy=true;let ok=false;
+  try{const f=await partXls(m),r=await(await fetch(MAIL,{method:'POST',body:JSON.stringify({k:S.key,id:m.id,by:m.by,loc:m.loc,t:m.t,at:time(m.to),title:S.meta.title,...f})})).json();
+    if(r.ok){ok=true;setMq(mq().map(x=>x.id===m.id?{...x,ok:Date.now()}:x));if(S.tab==='mine'){refresh();toast('Το Excel στάλθηκε στο γραφείο.')}}}catch{}
+  mBusy=false;if(ok)sendParts()}
+setInterval(sendParts,45000);
+async function partXls(m){const X=await xl(),A=entries(),E=A.filter(e=>e.by===m.by&&(e.loc||'')===m.loc&&inPart(e,m)).sort((a,b)=>a.ts-b.ts),wb=X.utils.book_new(),g=new Map();
+  const add=(n,rows,w)=>{const s=X.utils.aoa_to_sheet(rows);s['!cols']=w.map(wch=>({wch}));s['!autofilter']={ref:s['!ref']};X.utils.book_append_sheet(wb,s,n)};
+  for(const e of E.filter(e=>e.code)){const k=e.code+'|'+e.unit,i=byCode.get(e.code),x=g.get(k)||{c:e.code,d:i?.d||e.desc,k:catOf(e),u:e.unit,q:0,all:r3(A.filter(y=>y.code===e.code&&y.unit===e.unit&&(y.loc||'')===m.loc).reduce((a,y)=>a+y.qty,0)),b:i&&i.u===e.unit&&hasL(m.loc)?lb(i,m.loc):null};x.q=r3(x.q+e.qty);g.set(k,x)}
+  add('Μέτρηση',[['Κωδικός SoftOne','Περιγραφή SoftOne','Κατηγορία','Μονάδα','Μέτρησε','Σύνολο χώρου (όλοι)','Υπόλοιπο SoftOne στον χώρο','Διαφορά χώρου'],...[...g.values()].sort((a,b)=>a.k.localeCompare(b.k,'el')||a.c.localeCompare(b.c,'el',{numeric:true})).map(x=>[x.c,x.d,x.k,x.u,x.q,x.all,x.b,x.b===null?null:r3(x.all-x.b)])],[18,48,24,10,12,20,26,16]);
+  const U=E.filter(e=>!e.code);if(U.length)add('Χωρίς κωδικό',[['Περιγραφή','Κατηγορία','Μονάδα','Ποσότητα','Ώρα'],...U.map(e=>[e.note,catOf(e),e.unit,e.qty,time(e.ts)])],[52,24,10,12,16]);
+  add('Αναλυτικά',[['Ώρα','Κωδικός SoftOne','Περιγραφή','Μονάδα','Ποσότητα','Σχόλιο'],...E.map(e=>[time(e.ts),e.code||'',e.code?e.desc:e.note,e.unit,e.qty,e.code?e.note||'':''])],[16,18,48,10,12,44]);
+  return{n:E.length,un:U.length,file:`${S.meta.title} ${m.by} ${m.loc} ${m.t}`.replace(/\(\d+\)/g,'').replace(/[^\p{L}\p{N} ._-]+/gu,'-').trim().slice(0,150)+'.xlsx',b:X.write(wb,{type:'base64',bookType:'xlsx',compression:true})}}
 function drawFin(){const at=S.me.loc!==ALL&&doneAt(S.me.name,S.me.loc);$('fin').hidden=S.me.loc===ALL||!!locked()&&!at;
-  $('fin').innerHTML=at?`<b class="done">Τελείωσες: ${h(S.me.loc)}</b><p class="mut">Το δήλωσες ${time(at)}. Αν προσθέσεις εγγραφή, δήλωσέ το ξανά.</p>${locked()?'':'<button data-a="undone">Δεν τελείωσα ακόμα</button>'}`:`<p>Μέτρησες όλα όσα έχεις στον χώρο <b>${h(S.me.loc)}</b>;</p><button class="p" data-a="done" style="width:100%">Τελείωσα</button>`}
+  $('fin').innerHTML=at?`<b class="done">Τελείωσες: ${h(S.me.loc)}</b><p class="mut">Το δήλωσες ${time(at)}. Αν προσθέσεις εγγραφή, δήλωσέ το ξανά.</p>${locked()?'':'<button data-a="undone">Δεν τελείωσα ακόμα</button>'}`:`<p>Μέτρησες όλα όσα έχεις στον χώρο <b>${h(S.me.loc)}</b>;</p><button class="p" data-a="done" style="width:100%">Τελείωσα</button>`;if(!locked())$('fin').innerHTML+=drawPart()}
 function progress(){const E=entries(),D=dones(),R=[],names=new Set([...Object.values(PEOPLE).flat(),...E.map(e=>e.by),...D.map(d=>ALIAS[d.by]||d.by)]);
   for(const n of names){const g=groupOf(n),L=new Set([...E.filter(e=>e.by===n).map(e=>e.loc||''),...D.filter(d=>(ALIAS[d.by]||d.by)===n).map(d=>d.loc)]);
     if(!L.size){if(g!==ALL)R.push({n,l:HOME[n]||g||'',c:0,s:0});continue}
@@ -504,8 +528,9 @@ document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target;
   if(f.dataset.edit){const r=parseQty($('eq').value);if(r.e)return toast(r.e);const p={qty:r.v,unit:unit($('eu').value),loc:$('el').value};if($('en')){const n=$('en').value.trim();if(!n)return toast('Γράψε περιγραφή.');p.note=n}const e0=entries().find(e=>e.id===f.dataset.edit);if(e0&&r.v!==e0.qty&&!sure(f,byCode.get(e0.code),r.v,p.unit,p.loc,e=>e.id===e0.id))return;if(f.dataset.okq!=null)p.chk=1;f.querySelector('.chk')?.remove();document.activeElement.blur();S.edit=null;put(f.dataset.edit,p);toast('Η διόρθωση αποθηκεύτηκε.')}
 });
 document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
-  if(locked()&&(d.ed||d.del||d.as||d.un||['done','undone','free1'].includes(d.a)))return lockMsg();
-  if(d.a==='done'){mark({by:S.me.name,loc:S.me.loc,ts:Date.now()});return toast('Δηλώθηκε ότι τελείωσες.')}
+  if(locked()&&(d.ed||d.del||d.as||d.un||['done','undone','free1','part'].includes(d.a)))return lockMsg();
+  if(d.a==='done'){mark({by:S.me.name,loc:S.me.loc,ts:Date.now()});if(MAIL&&myE().length)addPart('all','Τελείωσε όλο τον χώρο');return toast('Δηλώθηκε ότι τελείωσες.')}
+  if(d.a==='part'){const v=$('pv').value,t=v==='new'?'Νέες μετρήσεις':v==='all'?'Όλα ως τώρα':v.slice(4);if(mq().some(m=>!m.ok&&m.v===v&&m.by===S.me.name&&m.loc===S.me.loc))return toast('Περιμένει ήδη αποστολή.');addPart(v,t);return toast(S.on?'Στέλνεται το Excel…':'Θα σταλεί μόλις βρει σήμα.')}
   if(d.a==='undone')return mark(0);
   if(d.a==='chk0'){const f=b.closest('form');f.querySelector('.chk').remove();const x=f.querySelector('input[inputmode=decimal]');x?.focus();x?.select();return}
   if(d.a==='chk1'){const f=b.closest('form'),c=b.closest('.chk');if(Date.now()-c.dataset.t<700)return;f.dataset.okq=c.dataset.q;f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));return}
@@ -554,7 +579,7 @@ document.addEventListener('input',ev=>{const t=ev.target;
   else if(t.dataset.mq){S.mq[t.dataset.mq]=t.value||undefined;const e=entries().find(x=>x.id===t.dataset.mq);if(e)t.nextElementSibling.innerHTML=sugs(e)}
   else if(t.dataset.lq){S.lq=t.value||undefined;const i=S.desc.find(x=>x.c===t.dataset.lq);if(i)t.nextElementSibling.innerHTML=mapSug(i)}
   else if(t.dataset.cm)S.imp.cm[t.dataset.cm]=t.value.trim()});
-document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='iu')paintTot();else if(t.id==='name')pick(t.value,'');else if(t.id==='file'&&t.files[0])readFile(t.files[0]);else if(t.id==='phf'){const f=t.files[0],w=S.phFor;if(!f)return;shrink(f).then(x=>{if(w==='new'){S.ph=x;drawPh()}else{addPh(w,x);draw();toast('Η φωτογραφία μπήκε.')}},()=>toast('Η φωτογραφία δεν διαβάστηκε. Δοκίμασε άλλη.'))}else if(t.id==='iloc'){S.imp.loc=+t.value;t.blur();drawMap()}else if(t.dataset.m){S.imp.m[t.dataset.m]=+t.value;t.blur();drawMap()}});
+document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='iu')paintTot();else if(t.id==='pv')S.pv=t.value;else if(t.id==='name')pick(t.value,'');else if(t.id==='file'&&t.files[0])readFile(t.files[0]);else if(t.id==='phf'){const f=t.files[0],w=S.phFor;if(!f)return;shrink(f).then(x=>{if(w==='new'){S.ph=x;drawPh()}else{addPh(w,x);draw();toast('Η φωτογραφία μπήκε.')}},()=>toast('Η φωτογραφία δεν διαβάστηκε. Δοκίμασε άλλη.'))}else if(t.id==='iloc'){S.imp.loc=+t.value;t.blur();drawMap()}else if(t.dataset.m){S.imp.m[t.dataset.m]=+t.value;t.blur();drawMap()}});
 start();
 }
 </script>
